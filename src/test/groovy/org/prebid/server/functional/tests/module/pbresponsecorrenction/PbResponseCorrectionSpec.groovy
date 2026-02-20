@@ -1,5 +1,6 @@
 package org.prebid.server.functional.tests.module.pbresponsecorrenction
 
+import org.prebid.server.functional.model.bidder.BidderName
 import org.prebid.server.functional.model.config.AccountAuctionConfig
 import org.prebid.server.functional.model.config.AccountCacheConfig
 import org.prebid.server.functional.model.config.AccountConfig
@@ -627,7 +628,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         ]
     }
 
-    def "PBS shouldn't reject auction with 353 code when enabled response correction is #enabledResponseCorrection and enabled suppress ibv is #enabledSuppressIbv"() {
+    def "PBS should process request without any errors and warning when response correction is #enabledResponseCorrection and suppress ibv is #enabledSuppressIbv"() {
         given: "Default bid request with banner and APP"
         def bidRequest = getDefaultBidRequest(APP).tap {
             ext.prebid.returnAllBidStatus = true
@@ -668,7 +669,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         false                     | false
     }
 
-    def "PBS shouldn't reject auction with 353 code when enabled suppress ibv and bid request with imp media type is #mediaType"() {
+    def "PBS should process request without any errors and warning when suppress ibv is enabled and bid request with imp media type is #mediaType"() {
         given: "Default bid request with APP"
         def bidRequest = getDefaultBidRequest(APP).tap {
             imp[0] = Imp.getDefaultImpression(mediaType)
@@ -707,7 +708,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         mediaType << [VIDEO, NATIVE, AUDIO]
     }
 
-    def "PBS shouldn't reject auction with 353 code when enabled suppress ibv and bis response with meta media type is #mediaType"() {
+    def "PBS should process request without any errors and warning when suppress ibv is enabled and bis response with meta media type is #mediaType"() {
         given: "Default bid request with banner and APP"
         def bidRequest = getDefaultBidRequest(APP).tap {
             ext.prebid.returnAllBidStatus = true
@@ -745,16 +746,14 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         mediaType << [BANNER, NATIVE, AUDIO]
     }
 
-    def "PBS shouldn't reject auction with 353 code when requested bidder is excluded"() {
+    def "PBS should process request without any errors and warning when requested bidder is excluded"() {
         given: "Default bid request with banner and APP"
         def bidRequest = getDefaultBidRequest(APP).tap {
             ext.prebid.returnAllBidStatus = true
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId()).tap {
-            config.hooks.modules.pbResponseCorrection.suppressInBannerVideo.excludedBidders = bidderName
-        }
+        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId(), bidderName)
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -790,16 +789,14 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
                        [GENERIC, GENERIC_CAMEL_CASE],]
     }
 
-    def "PBS should reject auction with 353 code when enabled suppress ibv and imp with media type Banner and bid response meta media type with Video and excluded bidder are not in case"() {
+    def "PBS should reject auction with 353 code when suppress IBV is enabled, imp media type is Banner, bid response meta media type is Video, and excluded list lacks request bidder"() {
         given: "Default bid request with banner and APP"
         def bidRequest = getDefaultBidRequest(APP).tap {
             ext.prebid.returnAllBidStatus = true
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId()).tap {
-            config.hooks.modules.pbResponseCorrection.suppressInBannerVideo.excludedBidders = bidderName
-        }
+        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId(), bidderName)
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -953,19 +950,32 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         assert response.seatbid.isEmpty()
     }
 
-    private static Account accountConfigWithResponseCorrectionModuleAndAppVideoHtml(String accountId, boolean enabledResponseCorrection = true, boolean enabledAppVideoHtml = true) {
-        accountConfigWithResponseCorrectionModule(accountId, enabledResponseCorrection, enabledAppVideoHtml, false)
+    private static Account accountConfigWithResponseCorrectionModuleAndAppVideoHtml(String accountId) {
+        accountConfigWithResponseCorrectionModule(accountId, true, true, false, [])
     }
 
-    private static Account accountConfigWithResponseCorrectionModuleAndSuppressIbv(String accountId, boolean enabledResponseCorrection = true, boolean enabledSuppressIbv = true) {
-        accountConfigWithResponseCorrectionModule(accountId, enabledResponseCorrection, false, enabledSuppressIbv)
+    private static Account accountConfigWithResponseCorrectionModuleAndAppVideoHtml(String accountId, boolean enabledPbResponseCorrection, boolean enabledAppVideoHtml) {
+        accountConfigWithResponseCorrectionModule(accountId, enabledPbResponseCorrection, enabledAppVideoHtml, false, [])
     }
 
-    private static Account accountConfigWithResponseCorrectionModule(String accountId, boolean enabledResponseCorrection = true, boolean enabledAppVideoHtml = true, boolean enabledSuppressIbv) {
+    private static Account accountConfigWithResponseCorrectionModuleAndSuppressIbv(String accountId, List<BidderName> excludeBidders = []) {
+        accountConfigWithResponseCorrectionModule(accountId, true, false, true, excludeBidders)
+    }
+
+    private static Account accountConfigWithResponseCorrectionModuleAndSuppressIbv(String accountId, boolean enabledPbResponseCorrection, boolean enabledSuppressIbv) {
+        accountConfigWithResponseCorrectionModule(accountId, enabledPbResponseCorrection, false, enabledSuppressIbv, [])
+    }
+
+    private static Account accountConfigWithResponseCorrectionModule(String accountId,
+                                                                     boolean enabledPbResponseCorrection = true,
+                                                                     boolean enabledAppVideoHtml = true,
+                                                                     boolean enabledSuppressIbv,
+                                                                     List<BidderName> excludeBidders) {
+
         def pbResponseCorrection = new PbResponseCorrection().tap {
-            enabled = enabledResponseCorrection
+            enabled = enabledPbResponseCorrection
             appVideoHtml = new AppVideoHtml(enabled: enabledAppVideoHtml)
-            suppressInBannerVideo = new SuppressIbv(enabled: enabledSuppressIbv)
+            suppressInBannerVideo = new SuppressIbv(enabled: enabledSuppressIbv, excludedBidders: excludeBidders)
         }
         def modulesConfig = new PbsModulesConfig(pbResponseCorrection: pbResponseCorrection)
         def accountConfig = new AccountConfig(hooks: new AccountHooksConfiguration(modules: modulesConfig))
