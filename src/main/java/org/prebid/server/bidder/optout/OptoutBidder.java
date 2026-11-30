@@ -296,7 +296,7 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
     }
 
     private static CurrencySettings getCurrencySettings(BidRequest request) {
-        String currency = CollectionUtils.isNotEmpty(request.getCur())
+        final String currency = CollectionUtils.isNotEmpty(request.getCur())
                 ? request.getCur().getFirst()
                 : DEFAULT_BID_CURRENCY;
 
