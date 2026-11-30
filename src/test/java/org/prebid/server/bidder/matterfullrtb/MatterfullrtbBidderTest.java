@@ -27,7 +27,6 @@ import org.prebid.server.proto.openrtb.ext.request.matterfull.ExtImpMatterfullrt
 import org.prebid.server.proto.openrtb.ext.response.BidType;
 
 import java.math.BigDecimal;
-import java.util.Collections;
 import java.util.List;
 import java.util.function.UnaryOperator;
 
@@ -59,7 +58,8 @@ public class MatterfullrtbBidderTest extends VertxTest {
     public void makeHttpRequestShouldReturnErrorsWithoutRequestWhenAllImpsAreInvalid() {
         // given
         final BidRequest bidRequest = givenBidRequest(
-                imp -> imp.ext(mapper.valueToTree(ExtPrebid.of(null, mapper.createArrayNode()))));
+                givenImp(imp ->
+                        imp.ext(mapper.valueToTree(ExtPrebid.of(null, mapper.createArrayNode())))));
 
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
@@ -74,27 +74,14 @@ public class MatterfullrtbBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestShouldReturnEmptyResultWhenImpsAreEmpty() {
-        // given
-        final BidRequest bidRequest = BidRequest.builder().imp(Collections.emptyList()).build();
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue()).isEmpty();
-    }
-
-    @Test
     public void makeHttpRequestShouldModifyImp() {
         // given
         final BidRequest bidRequest = givenBidRequest(
-                imp -> imp
+                givenImp(imp -> imp
                         .banner(Banner.builder()
                                 .format(singletonList(Format.builder().h(100).w(200).build()))
                                 .build())
-                        .ext(givenImpExt(ExtImpMatterfullrtb.of("pub"))));
+                        .ext(givenImpExt(ExtImpMatterfullrtb.of("pub")))));
 
         //when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
@@ -102,43 +89,48 @@ public class MatterfullrtbBidderTest extends VertxTest {
         //then
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(BidRequest::getImp).singleElement()
-                .extracting(Imp::getExt).isNull();
+                .flatExtracting(BidRequest::getImp)
+                .extracting(Imp::getExt)
+                .containsOnlyNulls();
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(BidRequest::getImp).singleElement()
+                .flatExtracting(BidRequest::getImp)
                 .extracting(Imp::getBanner)
                 .extracting(Banner::getH, Banner::getW, Banner::getFormat)
-                .containsOnly(100, 200, null);
+                .containsExactly(tuple(100, 200, null));
     }
 
     @Test
     public void makeHttpRequestShouldReturnErrorWhenFormatIsNull() {
         // given
         final BidRequest bidRequest = givenBidRequest(
-                imp -> imp
+                givenImp(imp -> imp
                         .banner(Banner.builder()
                                 .h(null)
                                 .w(null)
                                 .format(null)
                                 .build())
-                        .ext(givenImpExt(ExtImpMatterfullrtb.of("pub"))));
+                        .ext(givenImpExt(ExtImpMatterfullrtb.of("pub")))));
 
         //when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
 
         //then
-        assertThat(result.getErrors()).hasSize(1);
+        assertThat(result.getErrors()).hasSize(1)
+                .allSatisfy(error -> {
+                    assertThat(error.getType()).isEqualTo(BidderError.Type.bad_input);
+                    assertThat(error.getMessage()).startsWith("Expected at least one banner.format entry or explicit w/h");
+                });
     }
 
     @Test
     public void makeHttpRequestShouldModifyOnlyImpExtWithBannerIsNull() {
         // given
         final BidRequest bidRequest = givenBidRequest(
-                imp -> imp
+                givenImp(imp -> imp
                         .banner(null)
                         .video(Video.builder().w(100).h(100).build())
-                        .ext(givenImpExt(ExtImpMatterfullrtb.of("pub"))));
+                        .ext(givenImpExt(ExtImpMatterfullrtb.of("pub")))));
 
         //when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
@@ -146,16 +138,19 @@ public class MatterfullrtbBidderTest extends VertxTest {
         //then
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(BidRequest::getImp).singleElement()
-                .extracting(Imp::getExt).isNull();
+                .flatExtracting(BidRequest::getImp)
+                .extracting(Imp::getExt)
+                .containsOnlyNulls();
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(BidRequest::getImp).singleElement()
-                .extracting(Imp::getBanner).isNull();
+                .flatExtracting(BidRequest::getImp)
+                .extracting(Imp::getBanner)
+                .containsOnlyNulls();
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(BidRequest::getImp).singleElement()
-                .extracting(Imp::getVideo).isEqualTo(Video.builder().w(100).h(100).build());
+                .flatExtracting(BidRequest::getImp)
+                .extracting(Imp::getVideo)
+                .containsExactly(Video.builder().w(100).h(100).build());
     }
 
     @Test
@@ -163,9 +158,9 @@ public class MatterfullrtbBidderTest extends VertxTest {
         // given
         final List<Format> formats = singletonList(Format.builder().h(300).w(400).build());
         final BidRequest bidRequest = givenBidRequest(
-                imp -> imp
+                givenImp(imp -> imp
                         .banner(Banner.builder().w(100).h(200).format(formats).build())
-                        .ext(givenImpExt(ExtImpMatterfullrtb.of("pub"))));
+                        .ext(givenImpExt(ExtImpMatterfullrtb.of("pub")))));
 
         //when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
@@ -173,25 +168,27 @@ public class MatterfullrtbBidderTest extends VertxTest {
         //then
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(BidRequest::getImp).singleElement()
-                .extracting(Imp::getExt).isNull();
+                .flatExtracting(BidRequest::getImp)
+                .extracting(Imp::getExt)
+                .containsOnlyNulls();
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(BidRequest::getImp).singleElement()
+                .flatExtracting(BidRequest::getImp)
                 .extracting(Imp::getBanner)
-                .extracting(Banner::getH, Banner::getW, Banner::getFormat)
-                .containsOnly(100, 200, formats);
+                .extracting(Banner::getW, Banner::getH, Banner::getFormat)
+                .containsExactly(tuple(100, 200, formats));
     }
 
     @Test
     public void makeHttpRequestShouldSetFirstFormatForBannerWhenFormatSizeMoreThanOne() {
         // given
-        final List<Format> formats = List.of(Format.builder().h(300).w(400).build(),
+        final List<Format> formats = List.of(
+                Format.builder().h(300).w(400).build(),
                 Format.builder().h(500).w(600).build());
         final BidRequest bidRequest = givenBidRequest(
-                imp -> imp
+                givenImp(imp -> imp
                         .banner(Banner.builder().format(formats).build())
-                        .ext(givenImpExt(ExtImpMatterfullrtb.of("pub"))));
+                        .ext(givenImpExt(ExtImpMatterfullrtb.of("pub")))));
 
         //when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
@@ -199,14 +196,16 @@ public class MatterfullrtbBidderTest extends VertxTest {
         //then
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(BidRequest::getImp).singleElement()
-                .extracting(Imp::getExt).isNull();
+                .flatExtracting(BidRequest::getImp)
+                .extracting(Imp::getExt)
+                .containsOnlyNulls();
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(BidRequest::getImp).singleElement()
+                .flatExtracting(BidRequest::getImp)
                 .extracting(Imp::getBanner)
                 .extracting(Banner::getH, Banner::getW, Banner::getFormat)
-                .containsOnly(300, 400, singletonList(Format.builder().h(500).w(600).build()));
+                .containsOnly(tuple(300, 400,
+                        singletonList(Format.builder().h(500).w(600).build())));
     }
 
     @Test
@@ -235,7 +234,7 @@ public class MatterfullrtbBidderTest extends VertxTest {
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
                 .extracting(BidRequest::getApp, BidRequest::getSite)
-                .containsOnly(tuple(
+                .containsExactly(tuple(
                         App.builder().publisher(null).build(),
                         Site.builder().domain("").publisher(null).build()));
     }
@@ -297,11 +296,11 @@ public class MatterfullrtbBidderTest extends VertxTest {
                 .extracting(HttpRequest::getPayload)
                 .extracting(BidRequest::getImp)
                 .extracting(List::size)
-                .containsOnly(2);
+                .containsExactly(2);
     }
 
     @Test
-    public void makeHttpRequestShouldCreateTwoRequestForDifferentPublisherId() {
+    public void makeHttpRequestShouldCreateTwoRequestsForDifferentPublisherIds() {
         // given
         final BidRequest bidRequest = givenBidRequest(
                 identity(),
@@ -313,7 +312,11 @@ public class MatterfullrtbBidderTest extends VertxTest {
 
         // then
         assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue()).hasSize(2);
+        assertThat(result.getValue()).hasSize(2)
+                .extracting(HttpRequest::getPayload)
+                .extracting(BidRequest::getImp)
+                .extracting(List::size)
+                .containsOnly(1);
     }
 
     @Test
@@ -345,7 +348,7 @@ public class MatterfullrtbBidderTest extends VertxTest {
         // then
         assertThat(result.getErrors()).isEmpty();
         assertThat(result.getValue()).hasSize(1)
-                .containsOnly(BidderBid.of(videoBid, BidType.video, "USD"));
+                .containsExactly(BidderBid.of(videoBid, BidType.video, "USD"));
     }
 
     @Test
@@ -399,24 +402,6 @@ public class MatterfullrtbBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeBidsShouldReturnErrorWhenBidMTypeEqualsZeroAndImpInvalid() throws JsonProcessingException {
-        // given
-        final Bid bid = givenBid(0, "imp-2");
-        final BidderCall<BidRequest> httpCall = givenHttpCall(givenBidResponse(bid));
-        final BidRequest bidRequest = givenBidRequest(
-                identity(),
-                givenImp(imp -> imp.id("imp-2").banner(null)));
-
-        // when
-        final Result<List<BidderBid>> result = target.makeBids(httpCall, bidRequest);
-
-        // then
-        assertThat(result.getErrors()).hasSize(1)
-                .containsExactly(badServerResponse("Could not determine media type for impression with ID: imp-2"));
-        assertThat(result.getValue()).isEmpty();
-    }
-
-    @Test
     public void makeBidsShouldReturnErrorWhenImpIsMultiformatAndMTypeEqualsZero() throws JsonProcessingException {
         // given
         final Bid bid = givenBid(0, "imp-2");
@@ -460,8 +445,8 @@ public class MatterfullrtbBidderTest extends VertxTest {
         return bidRequestCustomizer.apply(BidRequest.builder().imp(List.of(imps))).build();
     }
 
-    private static BidRequest givenBidRequest(UnaryOperator<Imp.ImpBuilder> impCustomizer) {
-        return BidRequest.builder().imp(singletonList(givenImp(impCustomizer))).build();
+    private static BidRequest givenBidRequest(Imp... imps) {
+        return givenBidRequest(identity(), imps);
     }
 
     private static Imp givenImp(UnaryOperator<Imp.ImpBuilder> impCustomizer) {

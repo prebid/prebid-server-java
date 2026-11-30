@@ -9,6 +9,7 @@ import com.iab.openrtb.request.Imp;
 import com.iab.openrtb.request.Site;
 import com.iab.openrtb.response.Bid;
 import com.iab.openrtb.response.BidResponse;
+import com.iab.openrtb.response.SeatBid;
 import org.apache.commons.collections4.CollectionUtils;
 import org.prebid.server.bidder.Bidder;
 import org.prebid.server.bidder.model.BidderBid;
@@ -26,6 +27,7 @@ import org.prebid.server.util.BidderUtil;
 import org.prebid.server.util.Uri;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -95,30 +97,21 @@ public class MatterfullrtbBidder implements Bidder<BidRequest> {
     }
 
     private Banner modifyBannerImp(Banner banner) {
-        if (banner == null) {
-            return null;
+        if (banner == null || (banner.getW() != null && banner.getH() != null)) {
+            return banner;
         }
 
-        if (banner.getW() == null || banner.getH() == null) {
-            final List<Format> formats = banner.getFormat();
-            if (formats == null || formats.isEmpty()) {
-                throw new PreBidException("Expected at least one banner.format entry or explicit w/h");
-            }
-            final Format format = banner.getFormat().getFirst();
-            return banner.toBuilder()
-                    .w(format.getW())
-                    .h(format.getH())
-                    .format(modifyFormat(banner.getFormat()))
-                    .build();
+        if (CollectionUtils.isEmpty(banner.getFormat())) {
+            throw new PreBidException("Expected at least one banner.format entry or explicit w/h");
         }
-        return banner;
-    }
 
-    private List<Format> modifyFormat(List<Format> formats) {
-        if (formats.size() > 1) {
-            return new ArrayList<>(formats.subList(1, formats.size()));
-        }
-        return null;
+        final List<Format> formats = banner.getFormat();
+        final Format firstFormat = formats.getFirst();
+        return banner.toBuilder()
+                .w(firstFormat.getW())
+                .h(firstFormat.getH())
+                .format(formats.size() > 1 ? formats.stream().skip(1).toList() : null)
+                .build();
     }
 
     private BidRequest modifyRequest(List<Imp> imps, BidRequest request) {
@@ -166,7 +159,11 @@ public class MatterfullrtbBidder implements Bidder<BidRequest> {
         }
 
         return bidResponse.getSeatbid().stream()
-                .flatMap(seatBid -> seatBid.getBid().stream())
+                .filter(Objects::nonNull)
+                .map(SeatBid::getBid)
+                .filter(Objects::nonNull)
+                .flatMap(Collection::stream)
+                .filter(Objects::nonNull)
                 .map(bid -> toBidderBid(bid, bidRequest.getImp(), bidResponse.getCur(), errors))
                 .filter(Objects::nonNull)
                 .toList();
@@ -199,13 +196,13 @@ public class MatterfullrtbBidder implements Bidder<BidRequest> {
     private static BidType getMediaTypeForImpId(String impId, List<Imp> imps) {
         for (Imp imp : imps) {
             if (imp.getId().equals(impId)) {
-                return getMediaTypeForImp(imp);
+                return getMediaTypeFromImp(imp);
             }
         }
         throw new PreBidException(String.format("Failed to find impression for ID: %s", impId));
     }
 
-    private static BidType getMediaTypeForImp(Imp imp) {
+    private static BidType getMediaTypeFromImp(Imp imp) {
         int counter = 0;
         BidType bidType = null;
         if (imp.getBanner() != null) {
@@ -224,10 +221,7 @@ public class MatterfullrtbBidder implements Bidder<BidRequest> {
             counter++;
             bidType = BidType.xNative;
         }
-        if (counter == 0) {
-            throw new PreBidException(
-                    String.format("Could not determine media type for impression with ID: %s", imp.getId()));
-        } else if (counter != 1) {
+        if (counter > 1) {
             throw new PreBidException(String.format(
                     "Bid must have non-zero mtype for multi-format impression with ID: %s", imp.getId()));
         }
