@@ -119,7 +119,8 @@ public class MatterfullrtbBidderTest extends VertxTest {
         assertThat(result.getErrors()).hasSize(1)
                 .allSatisfy(error -> {
                     assertThat(error.getType()).isEqualTo(BidderError.Type.bad_input);
-                    assertThat(error.getMessage()).startsWith("Expected at least one banner.format entry or explicit w/h");
+                    assertThat(error.getMessage())
+                            .startsWith("Expected at least one banner.format entry or explicit w/h");
                 });
     }
 
