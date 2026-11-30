@@ -292,7 +292,7 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
                 .os(getDeviceOS(forwardableRequest))
                 .viewer(getViewer(forwardableRequest, mayForwardPersonalData))
                 .customs(getRequestCustomsData(originRequest, mayForwardPersonalData))
-                .ortb2(getOrtb2(forwardableRequest, includeOrtb2))
+                .ortb2(includeOrtb2 ? mapper.encodeToString(forwardableRequest) : null)
                 .build();
     }
 
@@ -305,11 +305,10 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
     }
 
     private Viewer getViewer(BidRequest forwardableRequest, boolean mayForwardPersonalData) {
-        if (mayForwardPersonalData && forwardableRequest.getUser() != null
-                && StringUtils.isNotBlank(forwardableRequest.getUser().getBuyeruid())) {
-            return Viewer.of(forwardableRequest.getUser().getBuyeruid(), MATCHER_NAME);
-        }
-        return null;
+        return (mayForwardPersonalData && forwardableRequest.getUser() != null
+                && StringUtils.isNotBlank(forwardableRequest.getUser().getBuyeruid()))
+                ? Viewer.of(forwardableRequest.getUser().getBuyeruid(), MATCHER_NAME)
+                : null;
     }
 
     private int getGdpr(BidRequest request) {
@@ -334,14 +333,7 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
     }
 
     private String getDeviceOS(BidRequest forwardableRequest) {
-        if (forwardableRequest.getDevice() != null) {
-            return forwardableRequest.getDevice().getOs();
-        }
-        return null;
-    }
-
-    private String getOrtb2(BidRequest forwardableRequest, boolean includeOrtb2) {
-        return includeOrtb2 ? mapper.encodeToString(forwardableRequest) : null;
+        return forwardableRequest.getDevice() != null ? forwardableRequest.getDevice().getOs() : null;
     }
 
     private HttpRequest<OptoutRequest> makeHttpRequest(BidRequest bidRequest,
