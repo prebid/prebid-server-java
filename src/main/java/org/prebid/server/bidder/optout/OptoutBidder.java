@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ContainerNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.google.common.net.HttpHeaders;
 import com.iab.openrtb.request.Banner;
 import com.iab.openrtb.request.BidRequest;
 import com.iab.openrtb.request.Device;
@@ -340,10 +341,7 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
     }
 
     private String getOrtb2(BidRequest forwardableRequest, boolean includeOrtb2) {
-        if (includeOrtb2) {
-            return mapper.encodeToString(forwardableRequest);
-        }
-        return null;
+        return includeOrtb2 ? mapper.encodeToString(forwardableRequest) : null;
     }
 
     private HttpRequest<OptoutRequest> makeHttpRequest(BidRequest bidRequest,
@@ -363,7 +361,7 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
     private static MultiMap makeHeaders(BidRequest request, boolean mayForwardPersonalData) {
         final Device device = request.getDevice();
         final MultiMap headers = HttpUtil.headers();
-        headers.add("Content-Type", "application/json");
+        headers.add(HttpHeaders.CONTENT_TYPE, "application/json");
 
         if (device != null) {
             if (StringUtils.isNotBlank(device.getUa())) {
@@ -375,7 +373,7 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
                     ip = device.getIpv6();
                 }
                 if (StringUtils.isNotBlank(ip)) {
-                    headers.add("X-Forwarded-For", ip);
+                    headers.add(HttpHeaders.X_FORWARDED_FOR, ip);
                 }
             }
         }
