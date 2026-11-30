@@ -8,12 +8,15 @@ import java.util.List;
 import java.util.Map;
 
 @Value
-@Builder(toBuilder = true)
+@Builder
 public class OptoutSlot {
 
     @JsonProperty("adSlot")
     String adSlot;
+
     String id;
+
     List<AdSize> sizes;
+
     Map<String, String> customs;
 }

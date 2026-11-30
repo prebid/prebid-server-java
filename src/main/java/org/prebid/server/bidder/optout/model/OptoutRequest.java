@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 @Value
-@Builder(toBuilder = true)
+@Builder
 public class OptoutRequest {
 
     String publisher;

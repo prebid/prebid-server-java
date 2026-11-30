@@ -4,19 +4,23 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ContainerNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.TextNode;
 import com.iab.openrtb.request.Banner;
 import com.iab.openrtb.request.BidRequest;
 import com.iab.openrtb.request.Device;
-import com.iab.openrtb.request.Format;
 import com.iab.openrtb.request.Imp;
+import com.iab.openrtb.request.Regs;
+import com.iab.openrtb.request.User;
 import com.iab.openrtb.response.Bid;
 import com.iabtcf.decoder.TCString;
 import io.vertx.core.MultiMap;
 import io.vertx.core.http.HttpMethod;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.prebid.server.bidder.Bidder;
 import org.prebid.server.bidder.model.BidderBid;
 import org.prebid.server.bidder.model.BidderCall;
@@ -39,19 +43,21 @@ import org.prebid.server.proto.openrtb.ext.request.optout.ExtImpOptout;
 import org.prebid.server.proto.openrtb.ext.response.BidType;
 import org.prebid.server.util.BidderUtil;
 import org.prebid.server.util.HttpUtil;
+import org.prebid.server.util.StreamUtil;
 import org.prebid.server.util.Uri;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
+import java.util.stream.Stream;
 
 public class OptoutBidder implements Bidder<OptoutRequest> {
 
@@ -60,8 +66,8 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
     private static final TypeReference<List<OptoutBid>> OPTOUT_BID_LIST_TYPE_REFERENCE = new TypeReference<>() {
     };
     private static final String DEFAULT_BID_CURRENCY = "EUR";
-    private static final Integer DEFAULT_TTL = 300;
-    private static final Integer OPTOUT_VENDOR_ID = 227;
+    private static final int DEFAULT_TTL = 300;
+    private static final int OPTOUT_VENDOR_ID = 227;
     private static final String MATCHER_NAME = "PREBID";
     private static final String SDK_VERSION = "prebid-server";
 
@@ -87,10 +93,12 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
                 }
 
                 final ExtImpOptout extImp = parseImpExt(imp);
-                publisher = getPublisher(publisher, extImp, imp.getId());
+                publisher = slots.isEmpty()
+                        ? extImp.getPublisher()
+                        : validatePublisher(publisher, extImp.getPublisher(), imp.getId());
 
                 slots.add(createSlot(imp, extImp));
-                includeOrtb2 = getIncludeOrtb2(includeOrtb2, extImp);
+                includeOrtb2 = BooleanUtils.isTrue(extImp.getIncludeOrtb2());
             } catch (PreBidException e) {
                 errors.add(BidderError.badInput(e.getMessage()));
             }
@@ -119,12 +127,10 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
         }
     }
 
-    private String getPublisher(String publisher, ExtImpOptout extImp, String impId) {
-        if (StringUtils.isBlank(publisher)) {
-            return extImp.getPublisher();
-        } else if (!publisher.equals(extImp.getPublisher())) {
+    private static String validatePublisher(String publisher, String extPublisher, String impId) {
+        if (!Strings.CS.equals(publisher, extPublisher)) {
             throw new PreBidException("optout: imp %s has publisher %s, expected %s"
-                    .formatted(impId, extImp.getPublisher(), publisher));
+                    .formatted(impId, extPublisher, publisher));
         }
         return publisher;
     }
@@ -133,72 +139,67 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
         return OptoutSlot.builder()
                 .adSlot(extImp.getAdSlot())
                 .id(imp.getId())
-                .sizes(getAllowedSizes(imp))
+                .sizes(getSizes(imp.getBanner()))
                 .customs(normalizeCustoms(extImp.getCustoms()))
                 .build();
     }
 
-    private Boolean getIncludeOrtb2(Boolean includeOrtb2, ExtImpOptout extImp) {
-        return includeOrtb2 || (extImp.getIncludeOrtb2() != null && extImp.getIncludeOrtb2());
-    }
+    private List<AdSize> getSizes(Banner banner) {
+        final AdSize bannerAdSize = banner.getW() != null && banner.getH() != null
+                ? AdSize.of(banner.getW(), banner.getH())
+                : null;
 
-    private List<AdSize> getAllowedSizes(Imp imp) {
-        final Banner banner = imp.getBanner();
-        final Set<AdSize> uniqueSizes = new LinkedHashSet<>();
-
-        if (banner.getW() != null && banner.getH() != null) {
-            uniqueSizes.add(AdSize.builder()
-                    .w(banner.getW())
-                    .h(banner.getH())
-                    .build());
-        }
-
-        if (banner.getFormat() != null) {
-            for (Format format : banner.getFormat()) {
-                if (format != null && format.getW() != null && format.getH() != null) {
-                    uniqueSizes.add(AdSize.builder()
-                            .w(banner.getW())
-                            .h(banner.getH())
-                            .build());
-                }
-            }
-        }
-
-        return new ArrayList<>(uniqueSizes);
+        return Stream.concat(
+                        Stream.ofNullable(bannerAdSize),
+                        Stream.ofNullable(banner.getFormat())
+                                .flatMap(Collection::stream)
+                                .filter(Objects::nonNull)
+                                .filter(format -> format.getW() != null && format.getH() != null)
+                                .map(format -> AdSize.of(format.getW(), format.getH())))
+                .distinct()
+                .toList();
     }
 
     private Map<String, String> normalizeCustoms(ObjectNode customs) {
-        final Map<String, String> result = new HashMap<>();
         if (customs == null) {
-            return result;
+            return null;
         }
 
+        final Map<String, String> result = new HashMap<>();
         for (Map.Entry<String, JsonNode> entry : customs.properties()) {
-            final String key = entry.getKey();
-            final JsonNode value = entry.getValue();
-
-            switch (value) {
-                case null -> {
-                }
-                case NullNode _ -> {
-                }
-                case ArrayNode array -> {
-                    final String joined = StreamSupport.stream(array.spliterator(), false)
-                            .map(item -> item != null && !item.isNull() ? item.asText() : "")
-                            .collect(Collectors.joining(","));
-                    result.put(key, joined);
-                }
-                case ObjectNode obj -> {
-                    try {
-                        result.put(key, mapper.mapper().writeValueAsString(obj));
-                    } catch (JsonProcessingException ignored) {
-                    }
-                }
-                case TextNode text -> result.put(key, text.asText());
-                default -> result.put(key, value.asText());
+            final String valueAsSting = normalizeCustomValue(entry.getValue());
+            if (valueAsSting != null) {
+                result.put(entry.getKey(), valueAsSting);
             }
         }
+
         return result;
+    }
+
+    private String normalizeCustomValue(JsonNode value) {
+        return switch (value) {
+            case ArrayNode array -> StreamUtil.asStream(array.spliterator())
+                    .map(item -> item != null && !item.isNull()
+                            ? valueAsString(item)
+                            : StringUtils.EMPTY)
+                    .collect(Collectors.joining(","));
+            case null, default -> valueAsString(value);
+        };
+    }
+
+    private String valueAsString(JsonNode value) {
+        return switch (value) {
+            case null -> null;
+            case NullNode _ -> null;
+            case ContainerNode<?> _ -> {
+                try {
+                    yield mapper.mapper().writeValueAsString(value);
+                } catch (JsonProcessingException _) {
+                    yield null;
+                }
+            }
+            default -> value.asText();
+        };
     }
 
     private void mergeExtData(Map<String, String> customs, ObjectNode extData) {
@@ -209,15 +210,7 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
     }
 
     private String readConsent(BidRequest request) {
-        if (request == null || request.getUser() == null) {
-            return "";
-        }
-
-        if (StringUtils.isNotBlank(request.getUser().getConsent())) {
-            return request.getUser().getConsent();
-        }
-
-        return request.getUser().getExt().getConsent();
+        return Optional.ofNullable(request.getUser()).map(User::getConsent).orElse(null);
     }
 
     private boolean mayForwardPersonalData(BidRequest request, String consent) {
@@ -291,7 +284,7 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
                 .publisher(publisherId)
                 .slots(slots)
                 .cur(getCurrencySettings(originRequest))
-                .url(getPageUrl(originRequest))
+                .url(originRequest.getSite() != null ? originRequest.getSite().getPage() : "")
                 .sdkVersion(SDK_VERSION)
                 .gdprConsent(consent)
                 .gdpr(getGdpr(originRequest))
@@ -302,42 +295,27 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
                 .build();
     }
 
-    private String getPageUrl(BidRequest request) {
-        String pageUrl = "";
-        if (request.getSite() != null) {
-            pageUrl = request.getSite().getPage();
-        }
-        return pageUrl;
-    }
+    private static CurrencySettings getCurrencySettings(BidRequest request) {
+        String currency = CollectionUtils.isNotEmpty(request.getCur())
+                ? request.getCur().getFirst()
+                : DEFAULT_BID_CURRENCY;
 
-    private CurrencySettings getCurrencySettings(BidRequest request) {
-        String currency = DEFAULT_BID_CURRENCY;
-        if (request.getCur() != null && !request.getCur().isEmpty()) {
-            currency = request.getCur().getFirst();
-        }
-
-        return CurrencySettings.builder()
-                .adServerCurrency(currency)
-                .granularityMultiplier(1)
-                .build();
+        return CurrencySettings.of(currency, 1);
     }
 
     private Viewer getViewer(BidRequest forwardableRequest, boolean mayForwardPersonalData) {
         if (mayForwardPersonalData && forwardableRequest.getUser() != null
                 && StringUtils.isNotBlank(forwardableRequest.getUser().getBuyeruid())) {
-            return Viewer.builder()
-                    .id(forwardableRequest.getUser().getBuyeruid())
-                    .matcher(MATCHER_NAME)
-                    .build();
+            return Viewer.of(forwardableRequest.getUser().getBuyeruid(), MATCHER_NAME);
         }
         return null;
     }
 
     private int getGdpr(BidRequest request) {
-        if (request.getRegs() != null && request.getRegs().getGdpr() != null && request.getRegs().getGdpr() == 0) {
-            return 0;
-        }
-        return 1;
+        return Optional.ofNullable(request.getRegs())
+                .map(Regs::getGdpr)
+                .filter(gdpr -> gdpr.equals(0))
+                .orElse(1);
     }
 
     private Map<String, String> getRequestCustomsData(BidRequest request, boolean mayForwardPersonalData) {

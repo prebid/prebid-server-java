@@ -211,7 +211,7 @@ public class OptoutBidderTest extends VertxTest {
                 .extracting(HttpRequest::getPayload)
                 .flatExtracting(OptoutRequest::getViewer)
                 .singleElement()
-                .isEqualTo(Viewer.builder().id("buyeruid").matcher("PREBID").build());
+                .isEqualTo(Viewer.of("buyeruid", "PREBID"));
     }
 
     @Test
@@ -585,10 +585,7 @@ public class OptoutBidderTest extends VertxTest {
         return requestCustomizer.apply(OptoutRequest.builder()
                 .publisher("publisher")
                 .slots(List.of(slots))
-                .cur(CurrencySettings.builder()
-                        .adServerCurrency("EUR")
-                        .granularityMultiplier(1)
-                        .build())
+                .cur(CurrencySettings.of("EUR", 1))
                 .sdkVersion("prebid-server")
                 .gdpr(0)
         ).build();

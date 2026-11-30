@@ -1,10 +1,8 @@
 package org.prebid.server.bidder.optout.model;
 
-import lombok.Builder;
 import lombok.Value;
 
-@Value
-@Builder(toBuilder = true)
+@Value(staticConstructor = "of")
 public class Viewer {
 
     String id;

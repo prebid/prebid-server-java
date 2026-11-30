@@ -7,8 +7,8 @@ import lombok.Value;
 
 import java.math.BigDecimal;
 
+@Value
 @Builder
-@Value(staticConstructor = "of")
 public class OptoutBid {
 
     @JsonProperty("requestId")
