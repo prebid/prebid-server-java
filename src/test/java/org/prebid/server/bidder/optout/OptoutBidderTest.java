@@ -318,7 +318,25 @@ public class OptoutBidderTest extends VertxTest {
                 .extracting(BidderBid::getBid)
                 .extracting(Bid::getId)
                 .containsExactly("bid-1", "bid-2");
+    }
 
+    @Test
+    public void makeBidsShouldReturnErrorIfOptoutResponseIsInvalid() {
+        // given
+        final OptoutRequest bidRequest = givenOptoutRequest(givenSlot(slot -> slot.id("123")));
+        final String optoutBidsListResponse = "invalid_response";
+        final BidderCall<OptoutRequest> httpCall = givenHttpCall(bidRequest, optoutBidsListResponse);
+
+        // when
+        final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
+
+        // then
+        assertThat(result.getErrors()).hasSize(1)
+                .allSatisfy(error -> {
+                    assertThat(error.getType()).isEqualTo(BidderError.Type.bad_server_response);
+                    assertThat(error.getMessage()).startsWith("optout: invalid response JSON:");
+                });
+        assertThat(result.getValue()).isEmpty();
     }
 
     @Test

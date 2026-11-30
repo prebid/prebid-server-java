@@ -424,22 +424,16 @@ public class OptoutBidder implements Bidder<OptoutRequest> {
 
     private List<OptoutBid> parseOptoutResponse(String responseBody) {
         try {
-            final List<OptoutBid> optoutBids = mapper.decodeValue(responseBody, OptoutResponse.class).getBids();
-            if (optoutBids == null || optoutBids.isEmpty()) {
-                return mapper.decodeValue(responseBody, OPTOUT_BID_LIST_TYPE_REFERENCE);
+            final JsonNode responseBodyNode = mapper.mapper().readTree(responseBody);
+            if (responseBodyNode.isObject()) {
+                return mapper.mapper().treeToValue(responseBodyNode, OptoutResponse.class).getBids();
+            } else if (responseBodyNode.isArray()) {
+                return mapper.mapper().treeToValue(responseBodyNode, OPTOUT_BID_LIST_TYPE_REFERENCE);
             }
-            return optoutBids;
-        } catch (IllegalArgumentException | DecodeException e) {
-            try {
-                final List<OptoutBid> optoutBids = mapper.decodeValue(responseBody, OPTOUT_BID_LIST_TYPE_REFERENCE);
-                if (optoutBids == null) {
-                    throw new PreBidException("optout: DSP response is missing bids array");
-                }
-                return optoutBids;
-            } catch (DecodeException ex) {
-                throw new PreBidException("optout: invalid response JSON: %s".formatted(e.getMessage()));
-            }
+        } catch (JsonProcessingException e) {
+            throw new PreBidException("optout: invalid response JSON: %s".formatted(e.getMessage()));
         }
+        throw new PreBidException("optout: invalid response JSON: %s".formatted(responseBody));
     }
 
     private boolean isBidInvalid(OptoutBid bid) {
