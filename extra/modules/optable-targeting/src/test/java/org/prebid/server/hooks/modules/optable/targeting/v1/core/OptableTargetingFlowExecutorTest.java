@@ -270,6 +270,69 @@ public class OptableTargetingFlowExecutorTest extends BaseOptableTest {
         verify(targetingRequestExecutor, never()).makeRequest(any(), any(), any(), any());
     }
 
+    @Test
+    public void executeSyncOptableTargetingFlowShouldSetId5SignatureWhenTargetingResultContainsId5Signature() {
+        // given
+        final TargetingResult targetingResult = givenTargetingResult(
+                List.of(givenId5Eid("refValue")), null, givenRefsObject("refValue", "id5Signature"));
+        when(invocationContext.timeout()).thenReturn(timeout);
+        when(targetingRequestExecutor.makeRequest(any(), any(), any(), any()))
+                .thenReturn(Future.succeededFuture(targetingResult));
+        final ModuleContext moduleContext = new ModuleContext();
+
+        // when
+        final Future<InvocationResult<AuctionRequestPayload>> future = target.executeSyncOptableTargetingFlow(
+                auctionRequestPayload, invocationContext, moduleContext, givenOptableTargetingProperties(false));
+
+        // then
+        assertThat(future.succeeded()).isTrue();
+        assertThat(moduleContext.getId5Signature()).isEqualTo("id5Signature");
+    }
+
+    @Test
+    public void executeSyncOptableTargetingFlowShouldLeaveId5SignatureNullWhenTargetingResultHasNoId5Signature() {
+        // given
+        when(invocationContext.timeout()).thenReturn(timeout);
+        when(targetingRequestExecutor.makeRequest(any(), any(), any(), any()))
+                .thenReturn(Future.succeededFuture(givenTargetingResult()));
+        final ModuleContext moduleContext = new ModuleContext();
+
+        // when
+        final Future<InvocationResult<AuctionRequestPayload>> future = target.executeSyncOptableTargetingFlow(
+                auctionRequestPayload, invocationContext, moduleContext, givenOptableTargetingProperties(false));
+
+        // then
+        assertThat(future.succeeded()).isTrue();
+        assertThat(moduleContext.getId5Signature()).isNull();
+    }
+
+    @Test
+    public void executeSyncOptableTargetingFlowShouldCleanRequestWhenTargetingCallReturnsNoResult() {
+        // given
+        when(invocationContext.timeout()).thenReturn(timeout);
+        when(targetingRequestExecutor.makeRequest(any(), any(), any(), any()))
+                .thenReturn(Future.succeededFuture(null));
+        final ModuleContext moduleContext = new ModuleContext();
+
+        // when
+        final Future<InvocationResult<AuctionRequestPayload>> future = target.executeSyncOptableTargetingFlow(
+                auctionRequestPayload, invocationContext, moduleContext, givenOptableTargetingProperties(false));
+
+        // then
+        assertThat(future.succeeded()).isTrue();
+
+        final InvocationResult<AuctionRequestPayload> result = future.result();
+        assertThat(result).isNotNull()
+                .returns(InvocationStatus.success, InvocationResult::status)
+                .returns(InvocationAction.update, InvocationResult::action)
+                .extracting(InvocationResult::errors).isNull();
+        assertThat(moduleContext.getEnrichRequestStatus()).isEqualTo(EnrichmentStatus.failure());
+
+        final AuctionRequestPayload cleanedPayload = result.payloadUpdate()
+                .apply(AuctionRequestPayloadImpl.of(givenBidRequestWithUser(givenUser())));
+        assertThat(cleanedPayload.bidRequest().getUser().getExt().getProperty("optable")).isNull();
+    }
+
     private void givenInvocationContext(BidRequest bidRequest) {
         when(invocationContext.auctionContext()).thenReturn(
                 AuctionContext.builder()
