@@ -118,7 +118,7 @@ public class MatterfullrtbBidderTest extends VertxTest {
 
         //then
         assertThat(result.getErrors()).hasSize(1)
-                .containsOnly(badInput("Expected at least one banner.format entry or explicit w/h"));
+                .containsExactly(badInput("Expected at least one banner.format entry or explicit w/h"));
     }
 
     @Test
@@ -202,7 +202,7 @@ public class MatterfullrtbBidderTest extends VertxTest {
                 .flatExtracting(BidRequest::getImp)
                 .extracting(Imp::getBanner)
                 .extracting(Banner::getH, Banner::getW, Banner::getFormat)
-                .containsOnly(tuple(300, 400,
+                .containsExactly(tuple(300, 400,
                         singletonList(Format.builder().h(500).w(600).build())));
     }
 
@@ -314,7 +314,7 @@ public class MatterfullrtbBidderTest extends VertxTest {
                 .extracting(HttpRequest::getPayload)
                 .extracting(BidRequest::getImp)
                 .extracting(List::size)
-                .containsOnly(1);
+                .containsExactly(1, 1);
     }
 
     @Test
@@ -361,7 +361,7 @@ public class MatterfullrtbBidderTest extends VertxTest {
         // then
         assertThat(result.getErrors()).isEmpty();
         assertThat(result.getValue()).hasSize(1)
-                .containsOnly(BidderBid.of(bannerBid, BidType.banner, "USD"));
+                .containsExactly(BidderBid.of(bannerBid, BidType.banner, "USD"));
     }
 
     @Test
