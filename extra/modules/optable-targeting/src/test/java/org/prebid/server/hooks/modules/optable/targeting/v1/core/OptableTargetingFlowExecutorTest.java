@@ -11,6 +11,7 @@ import org.prebid.server.auction.model.AuctionContext;
 import org.prebid.server.execution.timeout.Timeout;
 import org.prebid.server.execution.timeout.TimeoutFactory;
 import org.prebid.server.hooks.execution.v1.auction.AuctionRequestPayloadImpl;
+import org.prebid.server.hooks.modules.optable.targeting.model.EnrichmentStatus;
 import org.prebid.server.hooks.modules.optable.targeting.model.ModuleContext;
 import org.prebid.server.hooks.modules.optable.targeting.model.config.OptableTargetingProperties;
 import org.prebid.server.hooks.modules.optable.targeting.model.openrtb.TargetingResult;
@@ -29,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -146,6 +148,126 @@ public class OptableTargetingFlowExecutorTest extends BaseOptableTest {
         final AuctionRequestPayload cleanedPayload = result.payloadUpdate()
                 .apply(AuctionRequestPayloadImpl.of(givenBidRequestWithUser(givenUser())));
         assertThat(cleanedPayload.bidRequest().getUser().getExt().getProperty("optable")).isNull();
+    }
+
+    @Test
+    public void executeAsyncOptableTargetingFlowShouldCleanRequestWhenBiddersToEnrichExist() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(request -> request.imp(List.of(
+                givenImp(imp -> imp.ext(givenPrebidBidderExt("bidderA"))))));
+        givenInvocationContext(bidRequest);
+        final Future<TargetingResult> targetingResultFuture = Future.succeededFuture(givenTargetingResult());
+        when(bidderEnrichmentSampler.sample(any(), any())).thenReturn(Set.of("bidder"));
+        when(timeoutFactory.create(anyLong())).thenReturn(timeout);
+        when(targetingRequestExecutor.makeRequest(any(), any(), any(), any())).thenReturn(targetingResultFuture);
+        final ModuleContext moduleContext = new ModuleContext();
+
+        // when
+        final Future<InvocationResult<AuctionRequestPayload>> future = target.executeAsyncOptableTargetingFlow(
+                moduleContext, auctionRequestPayload, invocationContext, givenOptableTargetingProperties(false));
+
+        // then
+        assertThat(future.succeeded()).isTrue();
+        assertThat(moduleContext.getBiddersToEnrich()).containsExactly("bidder");
+        assertThat(moduleContext.getOptableTargetingCall()).isSameAs(targetingResultFuture);
+
+        final InvocationResult<AuctionRequestPayload> result = future.result();
+        assertThat(result.payloadUpdate()).isNotNull();
+
+        final AuctionRequestPayload cleanedPayload = result.payloadUpdate()
+                .apply(AuctionRequestPayloadImpl.of(givenBidRequestWithUser(givenUser())));
+        assertThat(cleanedPayload.bidRequest().getUser().getExt().getProperty("optable")).isNull();
+    }
+
+    @Test
+    public void executeSyncOptableTargetingFlowShouldCleanAndEnrichRequestWhenTargetingCallSucceeds() {
+        // given
+        final TargetingResult targetingResult = givenTargetingResult();
+        when(invocationContext.timeout()).thenReturn(timeout);
+        when(targetingRequestExecutor.makeRequest(any(), any(), any(), any()))
+                .thenReturn(Future.succeededFuture(targetingResult));
+        final ModuleContext moduleContext = new ModuleContext();
+
+        // when
+        final Future<InvocationResult<AuctionRequestPayload>> future = target.executeSyncOptableTargetingFlow(
+                auctionRequestPayload, invocationContext, moduleContext, givenOptableTargetingProperties(false));
+
+        // then
+        assertThat(future.succeeded()).isTrue();
+
+        final InvocationResult<AuctionRequestPayload> result = future.result();
+        assertThat(result).isNotNull()
+                .returns(InvocationStatus.success, InvocationResult::status)
+                .returns(InvocationAction.update, InvocationResult::action)
+                .extracting(InvocationResult::errors).isNull();
+        assertThat(result.analyticsTags()).isNotNull();
+        assertThat(moduleContext.getTargeting()).isSameAs(targetingResult.getAudience());
+        assertThat(moduleContext.getEnrichRequestStatus()).isEqualTo(EnrichmentStatus.success());
+
+        final AuctionRequestPayload enrichedPayload = result.payloadUpdate()
+                .apply(AuctionRequestPayloadImpl.of(givenBidRequestWithUser(givenUser())));
+        assertThat(enrichedPayload.bidRequest().getUser().getExt().getProperty("optable")).isNull();
+        assertThat(enrichedPayload.bidRequest().getUser().getEids())
+                .isEqualTo(targetingResult.getOrtb2().getUser().getEids());
+        assertThat(enrichedPayload.bidRequest().getUser().getData())
+                .isEqualTo(targetingResult.getOrtb2().getUser().getData());
+
+        verify(targetingRequestExecutor).makeRequest(any(), any(), any(), same(timeout));
+    }
+
+    @Test
+    public void executeSyncOptableTargetingFlowShouldCleanRequestWhenTargetingCallFails() {
+        // given
+        when(invocationContext.timeout()).thenReturn(timeout);
+        when(targetingRequestExecutor.makeRequest(any(), any(), any(), any()))
+                .thenReturn(Future.failedFuture("error"));
+        final ModuleContext moduleContext = new ModuleContext();
+
+        // when
+        final Future<InvocationResult<AuctionRequestPayload>> future = target.executeSyncOptableTargetingFlow(
+                auctionRequestPayload, invocationContext, moduleContext, givenOptableTargetingProperties(false));
+
+        // then
+        assertThat(future.succeeded()).isTrue();
+
+        final InvocationResult<AuctionRequestPayload> result = future.result();
+        assertThat(result).isNotNull()
+                .returns(InvocationStatus.success, InvocationResult::status)
+                .returns(InvocationAction.update, InvocationResult::action)
+                .extracting(InvocationResult::errors).isNull();
+        assertThat(result.analyticsTags()).isNotNull();
+        assertThat(moduleContext.getEnrichRequestStatus()).isEqualTo(EnrichmentStatus.failure());
+        assertThat(moduleContext.getTargeting()).isNull();
+
+        final AuctionRequestPayload cleanedPayload = result.payloadUpdate()
+                .apply(AuctionRequestPayloadImpl.of(givenBidRequestWithUser(givenUser())));
+        assertThat(cleanedPayload.bidRequest().getUser().getExt().getProperty("optable")).isNull();
+        assertThat(cleanedPayload.bidRequest().getUser().getEids()).isNull();
+    }
+
+    @Test
+    public void executeSyncOptableTargetingFlowShouldCleanRequestWhenPropertiesAreInvalid() {
+        // given
+        final OptableTargetingProperties properties = givenOptableTargetingProperties(false);
+        properties.setTenant(null);
+        final ModuleContext moduleContext = new ModuleContext();
+
+        // when
+        final Future<InvocationResult<AuctionRequestPayload>> future = target.executeSyncOptableTargetingFlow(
+                auctionRequestPayload, invocationContext, moduleContext, properties);
+
+        // then
+        assertThat(future.succeeded()).isTrue();
+        assertThat(moduleContext.getEnrichRequestStatus()).isEqualTo(EnrichmentStatus.failure());
+
+        final InvocationResult<AuctionRequestPayload> result = future.result();
+        assertThat(result.payloadUpdate()).isNotNull();
+
+        final AuctionRequestPayload cleanedPayload = result.payloadUpdate()
+                .apply(AuctionRequestPayloadImpl.of(givenBidRequestWithUser(givenUser())));
+        assertThat(cleanedPayload.bidRequest().getUser().getExt().getProperty("optable")).isNull();
+
+        verify(targetingRequestExecutor, never()).makeRequest(any(), any(), any(), any());
     }
 
     private void givenInvocationContext(BidRequest bidRequest) {

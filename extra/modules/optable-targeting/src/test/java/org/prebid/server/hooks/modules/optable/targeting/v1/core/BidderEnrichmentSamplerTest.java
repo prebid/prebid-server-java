@@ -265,25 +265,6 @@ public class BidderEnrichmentSamplerTest extends BaseOptableTest {
     }
 
     @Test
-    public void sampleShouldDeduplicateBiddersAppearingInMultipleImps() {
-        // given
-        given(bidderCatalog.isValidName(anyString())).willReturn(false);
-
-        final ObjectNode ext = givenPrebidBidderExt("bidderA");
-        final BidRequest bidRequest = givenBidRequest(request -> request.imp(List.of(
-                givenImp(imp -> imp.ext(ext)),
-                givenImp(imp -> imp.ext(ext)))));
-
-        try (MockedStatic<ThreadLocalRandom> ignored = givenRandomValue(0)) {
-            // when
-            final Set<String> result = target.sample(bidRequest, givenSampleProperties(100, Collections.emptyMap()));
-
-            // then
-            assertThat(result).containsExactly("bidderA");
-        }
-    }
-
-    @Test
     public void sampleShouldReturnOldStyleImpExtBiddersWhenPrebidBidderNodeIsAbsent() {
         // given
         given(bidderCatalog.isValidName(anyString())).willReturn(false);

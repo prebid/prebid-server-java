@@ -13,6 +13,8 @@ import org.prebid.server.json.ObjectMapperProvider;
 import org.prebid.server.proto.openrtb.ext.response.ExtBidResponse;
 import org.prebid.server.proto.openrtb.ext.response.ExtBidResponsePrebid;
 
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class Id5SignatureBidResponseEnricherTest {
@@ -71,6 +73,52 @@ public class Id5SignatureBidResponseEnricherTest {
     }
 
     @Test
+    public void shouldAddId5SignatureToPassthroughWhenExtPresentButPrebidAbsent() {
+        // given
+        final ExtBidResponse ext = ExtBidResponse.builder()
+                .responsetimemillis(Map.of("bidder", 100))
+                .build();
+        final BidResponse bidResponse = BidResponse.builder().ext(ext).build();
+        final AuctionResponsePayload payload = AuctionResponsePayloadImpl.of(bidResponse);
+        final Id5SignatureBidResponseEnricher enricher =
+                Id5SignatureBidResponseEnricher.of("signature", ObjectMapperProvider.mapper(), jsonMerger);
+
+        // when
+        final AuctionResponsePayload result = enricher.apply(payload);
+
+        // then
+        final ExtBidResponse enrichedExt = result.bidResponse().getExt();
+        assertThat(enrichedExt.getResponsetimemillis()).isEqualTo(Map.of("bidder", 100));
+        final ExtBidResponsePrebid prebid = enrichedExt.getPrebid();
+        assertThat(prebid).isNotNull();
+        assertThat(prebid.getPassthrough().get("optable").get("id5_signature").asText())
+                .isEqualTo("signature");
+    }
+
+    @Test
+    public void shouldAddId5SignatureToPassthroughWhenPrebidPresentButPassthroughAbsent() {
+        // given
+        final ExtBidResponse ext = ExtBidResponse.builder()
+                .prebid(ExtBidResponsePrebid.builder()
+                        .auctiontimestamp(1000L)
+                        .build())
+                .build();
+        final BidResponse bidResponse = BidResponse.builder().ext(ext).build();
+        final AuctionResponsePayload payload = AuctionResponsePayloadImpl.of(bidResponse);
+        final Id5SignatureBidResponseEnricher enricher =
+                Id5SignatureBidResponseEnricher.of("signature", ObjectMapperProvider.mapper(), jsonMerger);
+
+        // when
+        final AuctionResponsePayload result = enricher.apply(payload);
+
+        // then
+        final ExtBidResponsePrebid prebid = result.bidResponse().getExt().getPrebid();
+        assertThat(prebid.getAuctiontimestamp()).isEqualTo(1000L);
+        assertThat(prebid.getPassthrough().get("optable").get("id5_signature").asText())
+                .isEqualTo("signature");
+    }
+
+    @Test
     public void shouldMergeId5SignatureWithExistingPassthrough() {
         // given
         final ObjectNode existingPassthrough = ObjectMapperProvider.mapper().createObjectNode();
@@ -103,7 +151,10 @@ public class Id5SignatureBidResponseEnricherTest {
     public void shouldPreserveExistingPrebidFieldsWhenAddingPassthrough() {
         // given
         final ExtBidResponse ext = ExtBidResponse.builder()
-                .prebid(ExtBidResponsePrebid.builder().build())
+                .prebid(ExtBidResponsePrebid.builder()
+                        .auctiontimestamp(1000L)
+                        .targeting(Map.of("key", TextNode.valueOf("value")))
+                        .build())
                 .build();
         final BidResponse bidResponse = BidResponse.builder().ext(ext).build();
         final AuctionResponsePayload payload = AuctionResponsePayloadImpl.of(bidResponse);
@@ -116,6 +167,8 @@ public class Id5SignatureBidResponseEnricherTest {
         // then
         final ExtBidResponsePrebid prebid = result.bidResponse().getExt().getPrebid();
         assertThat(prebid).isNotNull();
+        assertThat(prebid.getAuctiontimestamp()).isEqualTo(1000L);
+        assertThat(prebid.getTargeting()).isEqualTo(Map.of("key", TextNode.valueOf("value")));
         assertThat(prebid.getPassthrough().get("optable").get("id5_signature").asText())
                 .isEqualTo("signature");
     }

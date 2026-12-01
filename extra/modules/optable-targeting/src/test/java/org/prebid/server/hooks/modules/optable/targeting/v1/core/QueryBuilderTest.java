@@ -18,17 +18,13 @@ public class QueryBuilderTest {
 
     private final String idPrefixOrder = "c,c1";
 
-    private OptableTargetingProperties properties() {
-        return givenProperties(idPrefixOrder, null);
-    }
-
     @Test
     public void shouldSeparateAttributesFromIds() {
         // given
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"), Id.of(Id.PHONE, "123"));
 
         // when
-        final Query query = QueryBuilder.build(ids, optableAttributes, properties());
+        final Query query = QueryBuilder.build(ids, optableAttributes, givenProperties());
 
         // then
         assertThat(query.getIds()).isEqualTo("&id=e%3Aemail&id=p%3A123");
@@ -42,7 +38,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"), Id.of(Id.PHONE, "123"));
 
         // when
-        final Query query = QueryBuilder.build(ids, optableAttributes, properties());
+        final Query query = QueryBuilder.build(ids, optableAttributes, givenProperties());
 
         // then
         assertThat(query.getIds()).isEqualTo("&id=e%3Aemail&id=p%3A123");
@@ -58,7 +54,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"), Id.of(Id.PHONE, "123"));
 
         // when
-        final String query = QueryBuilder.build(ids, optableAttributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, optableAttributes, givenProperties()).toQueryString();
 
         // then
         assertThat(query).contains("e%3Aemail", "p%3A123");
@@ -70,7 +66,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"), Id.of(Id.PHONE, "123"));
 
         // when
-        final String query = QueryBuilder.build(ids, optableAttributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, optableAttributes, givenProperties()).toQueryString();
 
         // then
         assertThat(query).contains("&gdpr=1", "&gdpr_consent=tcf", "&timeout=100ms");
@@ -86,7 +82,7 @@ public class QueryBuilderTest {
                 Id.of("c", "234"));
 
         // when
-        final String query = QueryBuilder.build(ids, optableAttributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, optableAttributes, givenProperties()).toQueryString();
 
         // then
         assertThat(query).startsWith("&id=c%3A234&id=c1%3A123&id=id5%3AID5&id=e%3Aemail");
@@ -101,7 +97,7 @@ public class QueryBuilderTest {
                 .build();
 
         // when
-        final Query query = QueryBuilder.build(ids, attributes, properties());
+        final Query query = QueryBuilder.build(ids, attributes, givenProperties());
 
         // then
         assertThat(query).isNotNull();
@@ -115,7 +111,7 @@ public class QueryBuilderTest {
         final OptableAttributes attributes = OptableAttributes.builder().build();
 
         // when
-        final Query query = QueryBuilder.build(ids, attributes, properties());
+        final Query query = QueryBuilder.build(ids, attributes, givenProperties());
 
         // then
         assertThat(query).isNull();
@@ -132,7 +128,7 @@ public class QueryBuilderTest {
                 .build();
 
         // when
-        final String query = QueryBuilder.build(ids, attributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, attributes, givenProperties()).toQueryString();
 
         // then
         assertThat(query).contains("&gpp=DBABzw~1YNY~BVQqAAAAAgA");
@@ -152,7 +148,7 @@ public class QueryBuilderTest {
                 .build();
 
         // when
-        final String query = QueryBuilder.build(ids, attributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, attributes, givenProperties()).toQueryString();
 
         // then
         assertThat(query).contains("&gpp_sid=7");
@@ -170,7 +166,7 @@ public class QueryBuilderTest {
                 .build();
 
         // when
-        final String query = QueryBuilder.build(ids, attributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, attributes, givenProperties()).toQueryString();
 
         // then
         final String gppSidValue = query.split("gpp_sid=")[1].split("&")[0];
@@ -189,7 +185,7 @@ public class QueryBuilderTest {
                 .build();
 
         // when
-        final String query = QueryBuilder.build(ids, attributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, attributes, givenProperties()).toQueryString();
 
         // then
         assertThat(query).doesNotContain("gpp_sid");
@@ -271,7 +267,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final Query query = QueryBuilder.build(ids, optableAttributes, properties());
+        final Query query = QueryBuilder.build(ids, optableAttributes, givenProperties());
 
         // then
         assertThat(query.getHid()).isEqualTo("");
@@ -286,7 +282,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final String query = QueryBuilder.build(ids, attributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, attributes, givenProperties()).toQueryString();
 
         // then
         assertThat(query).contains("&bundle=com.example.app", "&ver=1.2.3");
@@ -301,7 +297,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final String query = QueryBuilder.build(ids, attributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, attributes, givenProperties()).toQueryString();
 
         // then
         assertThat(query).contains("&bundle=com.example.app");
@@ -317,7 +313,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final String query = QueryBuilder.build(ids, attributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, attributes, givenProperties()).toQueryString();
 
         // then
         assertThat(query).doesNotContain("&bundle=", "&ver=");
@@ -330,7 +326,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final String query = QueryBuilder.build(ids, attributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, attributes, givenProperties()).toQueryString();
 
         // then
         assertThat(query).doesNotContain("&bundle=", "&ver=");
@@ -345,7 +341,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final Query query = QueryBuilder.build(ids, attributes, properties());
+        final Query query = QueryBuilder.build(ids, attributes, givenProperties());
 
         // then
         assertThat(query.getHidAttributes())
@@ -361,7 +357,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final Query query = QueryBuilder.build(ids, attributes, properties());
+        final Query query = QueryBuilder.build(ids, attributes, givenProperties());
 
         // then
         assertThat(query.getHidAttributes()).isEqualTo("&bundle=com.example.app");
@@ -376,7 +372,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final Query query = QueryBuilder.build(ids, attributes, properties());
+        final Query query = QueryBuilder.build(ids, attributes, givenProperties());
 
         // then
         assertThat(query.getHidAttributes()).doesNotContain("&bundle=", "&ver=");
@@ -389,7 +385,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final Query query = QueryBuilder.build(ids, attributes, properties());
+        final Query query = QueryBuilder.build(ids, attributes, givenProperties());
 
         // then
         assertThat(query.getHidAttributes()).isEmpty();
@@ -404,7 +400,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final Query query = QueryBuilder.build(ids, attributes, properties());
+        final Query query = QueryBuilder.build(ids, attributes, givenProperties());
 
         // then
         assertThat(query.getHidAttributes()).isEqualTo("&id5_signature=signature");
@@ -417,7 +413,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final Query query = QueryBuilder.build(ids, attributes, properties());
+        final Query query = QueryBuilder.build(ids, attributes, givenProperties());
 
         // then
         assertThat(query.getHidAttributes()).doesNotContain("&id5_signature=");
@@ -433,7 +429,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final String queryString = QueryBuilder.build(ids, attributes, properties()).toQueryString();
+        final String queryString = QueryBuilder.build(ids, attributes, givenProperties()).toQueryString();
 
         // then
         assertThat(queryString).endsWith("&bundle=com.example.app&ver=1.2.3&id5_signature=signature");
@@ -464,7 +460,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final Query query = QueryBuilder.build(ids, attributes, properties());
+        final Query query = QueryBuilder.build(ids, attributes, givenProperties());
 
         // then
         assertThat(query.getHidAttributes())
@@ -480,7 +476,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final Query query = QueryBuilder.build(ids, attributes, properties());
+        final Query query = QueryBuilder.build(ids, attributes, givenProperties());
 
         // then
         assertThat(query.getHidAttributes()).isEqualTo("&id5_signature=a+b%26c%3Dd");
@@ -495,7 +491,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final String query = QueryBuilder.build(ids, attributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, attributes, givenProperties()).toQueryString();
 
         // then
         assertThat(query).contains("&id5_signature=signature");
@@ -508,7 +504,7 @@ public class QueryBuilderTest {
         final List<Id> ids = List.of(Id.of(Id.EMAIL, "email"));
 
         // when
-        final String query = QueryBuilder.build(ids, attributes, properties()).toQueryString();
+        final String query = QueryBuilder.build(ids, attributes, givenProperties()).toQueryString();
 
         // then
         assertThat(query).doesNotContain("&id5_signature=");
@@ -520,6 +516,10 @@ public class QueryBuilderTest {
                 .gdprApplies(true)
                 .gdprConsent("tcf")
                 .build();
+    }
+
+    private OptableTargetingProperties givenProperties() {
+        return givenProperties(idPrefixOrder, null);
     }
 
     private static OptableTargetingProperties givenProperties(String idPrefixOrder, String hidPrefixes) {

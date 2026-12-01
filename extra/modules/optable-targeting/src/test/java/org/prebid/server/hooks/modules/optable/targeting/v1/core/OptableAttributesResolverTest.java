@@ -234,6 +234,55 @@ public class OptableAttributesResolverTest extends BaseOptableTest {
     }
 
     @Test
+    public void shouldResolveUserAgentWhenDeviceUaIsPresent() {
+        // given
+        final BidRequest bidRequest = BidRequest.builder()
+                .device(Device.builder().ua("userAgent").build())
+                .build();
+        final AuctionContext auctionContext = givenAuctionContext(bidRequest, tcfContext, gppContext);
+
+        // when
+        final OptableAttributes result = OptableAttributesResolver.resolveAttributes(
+                auctionContext, bidRequest, properties.getTimeout(), 0.01, ipAddressHelper);
+
+        // then
+        assertThat(result).isNotNull()
+                .returns("userAgent", OptableAttributes::getUserAgent);
+    }
+
+    @Test
+    public void shouldNotResolveUserAgentWhenDeviceIsAbsent() {
+        // given
+        final BidRequest bidRequest = BidRequest.builder().build();
+        final AuctionContext auctionContext = givenAuctionContext(bidRequest, tcfContext, gppContext);
+
+        // when
+        final OptableAttributes result = OptableAttributesResolver.resolveAttributes(
+                auctionContext, bidRequest, properties.getTimeout(), 0.01, ipAddressHelper);
+
+        // then
+        assertThat(result).isNotNull()
+                .returns(null, OptableAttributes::getUserAgent);
+    }
+
+    @Test
+    public void shouldNotResolveUserAgentWhenDeviceUaIsAbsent() {
+        // given
+        final BidRequest bidRequest = BidRequest.builder()
+                .device(Device.builder().build())
+                .build();
+        final AuctionContext auctionContext = givenAuctionContext(bidRequest, tcfContext, gppContext);
+
+        // when
+        final OptableAttributes result = OptableAttributesResolver.resolveAttributes(
+                auctionContext, bidRequest, properties.getTimeout(), 0.01, ipAddressHelper);
+
+        // then
+        assertThat(result).isNotNull()
+                .returns(null, OptableAttributes::getUserAgent);
+    }
+
+    @Test
     public void shouldResolveId5SignatureWhenPresentInUserExtOptable() {
         // given
         final BidRequest bidRequest = givenBidRequestWithId5Signature("signature");

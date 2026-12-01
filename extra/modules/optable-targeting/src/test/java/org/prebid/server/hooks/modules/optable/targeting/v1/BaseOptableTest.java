@@ -285,15 +285,24 @@ public abstract class BaseOptableTest {
     }
 
     protected User givenUser() {
-        return givenUser(null);
+        return givenUser(null, optable -> optable);
+    }
+
+    protected User givenUser(UnaryOperator<ObjectNode> optableCustomizer) {
+        return givenUser(null, optableCustomizer);
     }
 
     protected User givenUser(List<Eid> eids) {
+        return givenUser(eids, optable -> optable);
+    }
+
+    protected User givenUser(List<Eid> eids, UnaryOperator<ObjectNode> optableCustomizer) {
         final ObjectNode optable = mapper.createObjectNode();
         optable.set("email", TextNode.valueOf("email"));
         optable.set("phone", TextNode.valueOf("phone"));
         optable.set("zip", TextNode.valueOf("zip"));
         optable.set("vid", TextNode.valueOf("vid"));
+        optableCustomizer.apply(optable);
 
         final ExtUser extUser = ExtUser.builder().build();
         extUser.addProperty("optable", optable);

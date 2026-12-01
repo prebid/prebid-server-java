@@ -1,5 +1,6 @@
 package org.prebid.server.hooks.modules.optable.targeting.v1.core;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.iab.openrtb.request.BidRequest;
 import com.iab.openrtb.request.User;
 import org.junit.jupiter.api.Test;
@@ -37,13 +38,10 @@ public class AuctionRequestCleanerTest extends BaseOptableTest {
     @Test
     public void shouldKeepOtherUserExtOptableTags() {
         // given
-        final User user = givenUser();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) user.getExt().getProperty("optable"))
-                .put("other", "value")
-                .put("id5_signature", "signature");
-
         final AuctionRequestPayload auctionRequestPayload = AuctionRequestPayloadImpl.of(givenBidRequest(bidRequest ->
-                bidRequest.user(user)));
+                bidRequest.user(givenUser(optable -> optable
+                        .put("other", "value")
+                        .put("id5_signature", "signature")))));
 
         // when
         final AuctionRequestPayload result = AuctionRequestCleaner.instance().apply(auctionRequestPayload);
@@ -52,7 +50,7 @@ public class AuctionRequestCleanerTest extends BaseOptableTest {
         assertThat(result).extracting(AuctionRequestPayload::bidRequest)
                 .extracting(BidRequest::getUser)
                 .extracting(User::getExt)
-                .extracting(it -> (com.fasterxml.jackson.databind.node.ObjectNode) it.getProperty("optable"))
+                .extracting(it -> it.getProperty("optable"))
                 .isNotNull()
                 .satisfies(optable -> {
                     assertThat(optable.has("other")).isTrue();
@@ -94,8 +92,7 @@ public class AuctionRequestCleanerTest extends BaseOptableTest {
         // then
         assertThat(result.bidRequest()).isNotSameAs(bidRequest);
         assertThat(result.bidRequest().getUser()).isNotSameAs(user);
-        final com.fasterxml.jackson.databind.node.ObjectNode originalOptable =
-                (com.fasterxml.jackson.databind.node.ObjectNode) user.getExt().getProperty("optable");
+        final JsonNode originalOptable = user.getExt().getProperty("optable");
         assertThat(originalOptable.has("email")).isTrue();
         assertThat(originalOptable.has("phone")).isTrue();
         assertThat(originalOptable.has("zip")).isTrue();
