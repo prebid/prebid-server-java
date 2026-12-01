@@ -35,6 +35,7 @@ import static java.util.function.UnaryOperator.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.prebid.server.bidder.model.BidderError.badInput;
 import static org.prebid.server.bidder.model.BidderError.badServerResponse;
 
 public class MatterfullrtbBidderTest extends VertxTest {
@@ -117,11 +118,7 @@ public class MatterfullrtbBidderTest extends VertxTest {
 
         //then
         assertThat(result.getErrors()).hasSize(1)
-                .allSatisfy(error -> {
-                    assertThat(error.getType()).isEqualTo(BidderError.Type.bad_input);
-                    assertThat(error.getMessage())
-                            .startsWith("Expected at least one banner.format entry or explicit w/h");
-                });
+                .containsOnly(badInput("Expected at least one banner.format entry or explicit w/h"));
     }
 
     @Test
