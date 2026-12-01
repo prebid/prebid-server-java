@@ -89,14 +89,14 @@ public class MatterfullrtbBidder implements Bidder<BidRequest> {
         }
     }
 
-    private Imp modifyImp(Imp imp) {
+    private static Imp modifyImp(Imp imp) {
         return imp.toBuilder()
                 .ext(null)
                 .banner(modifyBannerImp(imp.getBanner()))
                 .build();
     }
 
-    private Banner modifyBannerImp(Banner banner) {
+    private static Banner modifyBannerImp(Banner banner) {
         if (banner == null || (banner.getW() != null && banner.getH() != null)) {
             return banner;
         }
@@ -114,7 +114,7 @@ public class MatterfullrtbBidder implements Bidder<BidRequest> {
                 .build();
     }
 
-    private BidRequest modifyRequest(List<Imp> imps, BidRequest request) {
+    private static BidRequest modifyRequest(List<Imp> imps, BidRequest request) {
         final Site site = request.getSite();
         final App app = request.getApp();
 
