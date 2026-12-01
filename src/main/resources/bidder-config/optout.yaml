@@ -1,7 +1,7 @@
 adapters:
   optout:
     endpoint: https://prebid.optinadserving.com/prebid/display
-    modifying-vast-xml-allowed: true
+    modifying-vast-xml-allowed: false
     ortb-version: "2.6"
     meta-info:
       maintainer-email: info@optoutadvertising.com
@@ -10,9 +10,9 @@ adapters:
       site-media-types:
         - banner
       supported-vendors:
-      vendor-id: 1471
+      vendor-id: 227
       usersync:
         cookie-family-name: optout
         iframe:
-          url: https://um.optinadserving.com/matching/iframe?gdpr={{.GDPR}}&gdpr_consent={{.GDPRConsent}}&redirect={{.RedirectURL}}
+          url: https://um.optinadserving.com/matching/iframe?gdpr={gdpr}&gdpr_consent={gdpr_consent}&redirect={redirect_url}
           uid-macro: '${viewer_id}'

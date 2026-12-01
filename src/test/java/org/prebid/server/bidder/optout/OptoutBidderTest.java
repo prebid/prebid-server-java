@@ -23,6 +23,7 @@ import org.prebid.server.bidder.model.HttpRequest;
 import org.prebid.server.bidder.model.HttpResponse;
 import org.prebid.server.bidder.model.Result;
 import org.prebid.server.bidder.optout.model.CurrencySettings;
+import org.prebid.server.bidder.optout.model.Meta;
 import org.prebid.server.bidder.optout.model.OptoutBid;
 import org.prebid.server.bidder.optout.model.OptoutRequest;
 import org.prebid.server.bidder.optout.model.OptoutResponse;
@@ -34,7 +35,6 @@ import org.prebid.server.proto.openrtb.ext.request.ExtUser;
 import org.prebid.server.proto.openrtb.ext.request.optout.ExtImpOptout;
 
 import java.math.BigDecimal;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -75,10 +75,27 @@ public class OptoutBidderTest extends VertxTest {
     }
 
     @Test
+    public void makeHttpRequestShouldReturnErrorForImpWithEmptyExt() {
+        final BidRequest bidRequest = givenBidRequest(
+                givenImp(imp -> imp.ext(mapper.valueToTree(ExtPrebid.of(null, mapper.createArrayNode())))));
+
+        // when
+        final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getValue()).isEmpty();
+        assertThat(result.getErrors())
+                .hasSize(1)
+                .allSatisfy(error -> {
+                    assertThat(error.getType()).isEqualTo(BidderError.Type.bad_input);
+                    assertThat(error.getMessage()).startsWith("invalid impression extension:");
+                });
+    }
+
+    @Test
     public void makeHttpRequestsShouldAddErrorsOnInvalidImps() {
         // given
         final BidRequest bidRequest = givenBidRequest(
-                givenImp(imp -> imp.ext(mapper.valueToTree(ExtPrebid.of(null, mapper.createArrayNode())))),
                 givenImp(imp -> imp.ext(givenImpExt("", null))),
                 givenImp(identity()),
                 givenImp(imp -> imp.ext(givenImpExt(null, null))),
@@ -94,10 +111,11 @@ public class OptoutBidderTest extends VertxTest {
                 .flatExtracting(OptoutRequest::getSlots)
                 .hasSize(2);
         assertThat(result.getErrors())
-                .extracting(BidderError::getMessage)
-                .hasSize(4)
-                .satisfies(errors ->
-                        assertThat(errors.getFirst()).startsWith("invalid impression extension:"));
+                .hasSize(3)
+                .allSatisfy(error -> {
+                    assertThat(error.getType()).isEqualTo(BidderError.Type.bad_input);
+                    assertThat(error.getMessage()).startsWith("optout: imp imp-1 has publisher");
+                });
     }
 
     @Test
@@ -114,21 +132,17 @@ public class OptoutBidderTest extends VertxTest {
         final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
 
         // then
-        assertThat(result.getValue()).hasSize(1);
         assertThat(result.getErrors()).isEmpty();
 
-        assertThat(result.getValue())
+        assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
                 .flatExtracting(OptoutRequest::getPublisher)
-                .singleElement()
-                .isEqualTo("publisher");
-
-        assertThat(result.getValue())
+                .containsExactly("publisher");
+        assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
                 .flatExtracting(OptoutRequest::getOrtb2)
                 .singleElement()
                 .isNotNull();
-
         assertThat(result.getValue())
                 .extracting(HttpRequest::getPayload)
                 .flatExtracting(OptoutRequest::getSlots)
@@ -139,8 +153,7 @@ public class OptoutBidderTest extends VertxTest {
                 .extracting(HttpRequest::getPayload)
                 .flatExtracting(OptoutRequest::getSlots)
                 .extracting(OptoutSlot::getAdSlot)
-                .singleElement()
-                .isEqualTo("adslot");
+                .containsExactly("adslot");
     }
 
     @Test
@@ -157,14 +170,11 @@ public class OptoutBidderTest extends VertxTest {
         final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
 
         // then
-        assertThat(result.getValue()).hasSize(1);
         assertThat(result.getErrors()).isEmpty();
-
-        assertThat(result.getValue())
+        assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
                 .flatExtracting(OptoutRequest::getOs)
-                .singleElement()
-                .isEqualTo("ios");
+                .containsExactly("ios");
     }
 
     @Test
@@ -179,14 +189,11 @@ public class OptoutBidderTest extends VertxTest {
         final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
 
         // then
-        assertThat(result.getValue()).hasSize(1);
         assertThat(result.getErrors()).isEmpty();
-
-        assertThat(result.getValue())
+        assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
                 .flatExtracting(OptoutRequest::getGdpr)
-                .singleElement()
-                .isEqualTo(1);
+                .containsExactly(1);
     }
 
     @Test
@@ -204,10 +211,8 @@ public class OptoutBidderTest extends VertxTest {
         final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
 
         // then
-        assertThat(result.getValue()).hasSize(1);
         assertThat(result.getErrors()).isEmpty();
-
-        assertThat(result.getValue())
+        assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
                 .flatExtracting(OptoutRequest::getViewer)
                 .singleElement()
@@ -256,8 +261,8 @@ public class OptoutBidderTest extends VertxTest {
         final BidderCall<OptoutRequest> httpCall = givenHttpCall(
                 bidRequest,
                 givenOptoutResponse(
-                        givenOptoutBid("123", "bid-1"),
-                        givenOptoutBid("456", "bid-2")));
+                        givenOptoutBid(builder -> builder.requestId("123").bidId("bid-1")),
+                        givenOptoutBid(builder -> builder.requestId("456").bidId("bid-2"))));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
@@ -279,8 +284,8 @@ public class OptoutBidderTest extends VertxTest {
         final BidderCall<OptoutRequest> httpCall = givenHttpCall(
                 bidRequest,
                 givenOptoutResponse(
-                        givenOptoutBid("123", "bid-1"),
-                        givenOptoutBid("456", "bid-2")));
+                        givenOptoutBid(builder -> builder.requestId("123").bidId("bid-1")),
+                        givenOptoutBid(builder -> builder.requestId("456").bidId("bid-2"))));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
@@ -304,9 +309,8 @@ public class OptoutBidderTest extends VertxTest {
                 givenSlot(slot -> slot.id("123")),
                 givenSlot(slot -> slot.id("456")));
         final String optoutBidsListResponse = mapper.writeValueAsString(List.of(
-                givenOptoutBid("123", "bid-1").apply(OptoutBid.builder()).build(),
-                givenOptoutBid("456", "bid-2").apply(OptoutBid.builder()).build()
-        ));
+                givenOptoutBid(builder -> builder.requestId("123").bidId("bid-1")),
+                givenOptoutBid(builder -> builder.requestId("456").bidId("bid-2"))));
         final BidderCall<OptoutRequest> httpCall = givenHttpCall(bidRequest, optoutBidsListResponse);
 
         // when
@@ -347,7 +351,7 @@ public class OptoutBidderTest extends VertxTest {
         final BidderCall<OptoutRequest> httpCall = givenHttpCall(
                 bidRequest,
                 givenOptoutResponse(
-                        bid -> bid.requestId("123").bidId("bid-1").currency("")));
+                        givenOptoutBid(builder -> builder.requestId("123").bidId("bid-1").currency(""))));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
@@ -368,9 +372,11 @@ public class OptoutBidderTest extends VertxTest {
                 givenSlot(slot -> slot.id("123")));
         final BidderCall<OptoutRequest> httpCall = givenHttpCall(
                 bidRequest,
-                givenOptoutResponse(
-                        bid -> bid.requestId("123").bidId("bid-1").currency("EUR").ad("")));
-
+                givenOptoutResponse(givenOptoutBid(builder -> builder
+                        .requestId("123")
+                        .bidId("bid-1")
+                        .currency("EUR")
+                        .ad(""))));
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
 
@@ -389,8 +395,12 @@ public class OptoutBidderTest extends VertxTest {
                 givenSlot(slot -> slot.id("123")));
         final BidderCall<OptoutRequest> httpCall = givenHttpCall(
                 bidRequest,
-                givenOptoutResponse(
-                        bid -> bid.requestId("123").bidId("bid-1").currency("EUR").ad("ad").width(-100)));
+                givenOptoutResponse(givenOptoutBid(builder -> builder
+                        .requestId("123")
+                        .bidId("bid-1")
+                        .currency("EUR")
+                        .ad("ad")
+                        .width(-100))));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
@@ -407,18 +417,17 @@ public class OptoutBidderTest extends VertxTest {
     @Test
     public void makeBidsShouldReturnErrorIfBidHeightLessThanZero() {
         // given
-        final OptoutBid.OptoutBidBuilder bidBuilder = OptoutBid.builder()
-                .requestId("123")
-                .bidId("bid-1")
-                .currency("EUR")
-                .ad("ad")
-                .width(100)
-                .height(-100);
         final OptoutRequest bidRequest = givenOptoutRequest(
                 givenSlot(slot -> slot.id("123")));
         final BidderCall<OptoutRequest> httpCall = givenHttpCall(
                 bidRequest,
-                givenOptoutResponse(_ -> bidBuilder));
+                givenOptoutResponse(givenOptoutBid(builder -> builder
+                        .requestId("123")
+                        .bidId("bid-1")
+                        .currency("EUR")
+                        .ad("ad")
+                        .width(100)
+                        .height(-100))));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
@@ -435,19 +444,18 @@ public class OptoutBidderTest extends VertxTest {
     @Test
     public void makeBidsShouldReturnErrorIfBidCpmLessThanZero() {
         // given
-        final OptoutBid.OptoutBidBuilder bidBuilder = OptoutBid.builder()
-                .requestId("123")
-                .bidId("bid-1")
-                .currency("EUR")
-                .ad("ad")
-                .width(100)
-                .height(100)
-                .cpm(BigDecimal.valueOf(-2.3));
         final OptoutRequest bidRequest = givenOptoutRequest(
                 givenSlot(slot -> slot.id("123")));
         final BidderCall<OptoutRequest> httpCall = givenHttpCall(
                 bidRequest,
-                givenOptoutResponse(_ -> bidBuilder));
+                givenOptoutResponse(givenOptoutBid(builder -> builder
+                        .requestId("123")
+                        .bidId("bid-1")
+                        .currency("EUR")
+                        .ad("ad")
+                        .width(100)
+                        .height(100)
+                        .cpm(BigDecimal.valueOf(-2.3)))));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
@@ -468,7 +476,7 @@ public class OptoutBidderTest extends VertxTest {
                 givenSlot(slot -> slot.id("123")));
         final BidderCall<OptoutRequest> httpCall = givenHttpCall(
                 bidRequest,
-                givenOptoutResponse(givenOptoutBid("123", null)));
+                givenOptoutResponse(givenOptoutBid(builder -> builder.requestId("123").bidId(null))));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
@@ -490,8 +498,9 @@ public class OptoutBidderTest extends VertxTest {
                 givenSlot(slot -> slot.id("456")));
         final BidderCall<OptoutRequest> httpCall = givenHttpCall(
                 bidRequest,
-                givenOptoutResponse(givenOptoutBid("123", "bid0-1", "JPY"),
-                        givenOptoutBid("456", "bid-2", "USD")));
+                givenOptoutResponse(
+                        givenOptoutBid(builder -> builder.requestId("123").bidId("bid-1").currency("JPY")),
+                        givenOptoutBid(builder -> builder.requestId("456").bidId("bid-2").currency("USD"))));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
@@ -508,19 +517,18 @@ public class OptoutBidderTest extends VertxTest {
     @Test
     public void makeBidsShouldUseDefaultTllIfBidTtlIsNull() {
         // given
-        final OptoutBid.OptoutBidBuilder bidBuilder = OptoutBid.builder()
-                .requestId("123")
-                .bidId("bid-1")
-                .currency("EUR")
-                .ad("ad")
-                .width(100)
-                .height(100)
-                .cpm(BigDecimal.valueOf(2.3));
         final OptoutRequest bidRequest = givenOptoutRequest(
                 givenSlot(slot -> slot.id("123")));
         final BidderCall<OptoutRequest> httpCall = givenHttpCall(
                 bidRequest,
-                givenOptoutResponse(_ -> bidBuilder));
+                givenOptoutResponse(givenOptoutBid(builder -> builder
+                        .requestId("123")
+                        .bidId("bid-1")
+                        .currency("EUR")
+                        .ad("ad")
+                        .width(100)
+                        .height(100)
+                        .cpm(BigDecimal.valueOf(2.3)))));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
@@ -536,21 +544,20 @@ public class OptoutBidderTest extends VertxTest {
     @Test
     public void makeBidsShouldCreateValidBidderBid() {
         // given
-        final OptoutBid.OptoutBidBuilder bidBuilder = OptoutBid.builder()
-                .requestId("123")
-                .bidId("bid-1")
-                .currency("EUR")
-                .ad("ad")
-                .width(100)
-                .height(200)
-                .cpm(BigDecimal.valueOf(2.3))
-                .creativeId("789")
-                .ttl(567);
         final OptoutRequest bidRequest = givenOptoutRequest(
                 givenSlot(slot -> slot.id("123")));
         final BidderCall<OptoutRequest> httpCall = givenHttpCall(
                 bidRequest,
-                givenOptoutResponse(_ -> bidBuilder));
+                givenOptoutResponse(givenOptoutBid(builder -> builder
+                        .requestId("123")
+                        .bidId("bid-1")
+                        .currency("EUR")
+                        .ad("ad")
+                        .width(100)
+                        .height(200)
+                        .cpm(BigDecimal.valueOf(2.3))
+                        .creativeId("789")
+                        .ttl(567))));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
@@ -561,6 +568,30 @@ public class OptoutBidderTest extends VertxTest {
                 .extracting(BidderBid::getBid)
                 .containsExactly(Bid.builder().id("bid-1").impid("123").price(BigDecimal.valueOf(2.3))
                         .adm("ad").w(100).h(200).crid("789").exp(567).build());
+    }
+
+    @Test
+    public void makeBidsShouldReturnADomain() {
+        // given
+        final OptoutRequest bidRequest = givenOptoutRequest(
+                givenSlot(slot -> slot.id("123")));
+        final BidderCall<OptoutRequest> httpCall = givenHttpCall(
+                bidRequest,
+                givenOptoutResponse(givenOptoutBid(builder -> builder
+                        .requestId("123")
+                        .bidId("bid-1")
+                        .currency("JPY")
+                        .meta(Meta.of(List.of("aDomain1", "aDomain2"))))));
+
+        // when
+        final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .extracting(BidderBid::getBid)
+                .flatExtracting(Bid::getAdomain)
+                .containsExactly("aDomain1", "aDomain2");
     }
 
     private static BidRequest givenBidRequest(UnaryOperator<BidRequest.BidRequestBuilder> requestCustomizer,
@@ -620,29 +651,21 @@ public class OptoutBidderTest extends VertxTest {
                 .build();
     }
 
-    @SafeVarargs
     @SneakyThrows
-    private String givenOptoutResponse(UnaryOperator<OptoutBid.OptoutBidBuilder>... bidCustomizers) {
-        return mapper.writeValueAsString(
-                OptoutResponse.of(Arrays.stream(bidCustomizers)
-                        .map(bid -> bid.apply(OptoutBid.builder())
-                                .build())
-                        .toList()));
+    private String givenOptoutResponse(OptoutBid... optoutBid) {
+        return mapper.writeValueAsString(OptoutResponse.of(List.of(optoutBid)));
     }
 
-    private UnaryOperator<OptoutBid.OptoutBidBuilder> givenOptoutBid(String requestId, String bidId, String currency) {
-        return _ -> OptoutBid.builder()
-                .requestId(requestId)
-                .bidId(bidId)
-                .currency(currency)
+    private OptoutBid givenOptoutBid(UnaryOperator<OptoutBid.OptoutBidBuilder> bidCustomizer) {
+        final OptoutBid.OptoutBidBuilder optoutBidBuilder = OptoutBid.builder()
+                .requestId("imp1")
+                .bidId("bid-1")
+                .currency("EUR")
                 .height(100)
                 .width(200)
                 .cpm(BigDecimal.valueOf(1.2))
                 .ad("ad");
-    }
-
-    private UnaryOperator<OptoutBid.OptoutBidBuilder> givenOptoutBid(String requestId, String bidId) {
-        return givenOptoutBid(requestId, bidId, "EUR");
+        return bidCustomizer.apply(optoutBidBuilder).build();
     }
 
     private static BidderCall<OptoutRequest> givenHttpCall(OptoutRequest request, String response) {

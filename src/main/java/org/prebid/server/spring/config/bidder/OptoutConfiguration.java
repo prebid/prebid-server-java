@@ -24,9 +24,7 @@ public class OptoutConfiguration {
     }
 
     @Bean
-    BidderDeps optoutBidderDeps(BidderConfigurationProperties optoutConfigurationProperties,
-                                  JacksonMapper mapper) {
-
+    BidderDeps optoutBidderDeps(BidderConfigurationProperties optoutConfigurationProperties, JacksonMapper mapper) {
         return BidderDepsAssembler.forBidder(BIDDER_NAME)
                 .withConfig(optoutConfigurationProperties)
                 .bidderCreator(config -> new OptoutBidder(config.getEndpoint(), mapper))

@@ -35,5 +35,5 @@ public class OptoutBid {
     @JsonProperty("optOutExt")
     ObjectNode optOutExt;
 
-    String meta;
+    Meta meta;
 }
