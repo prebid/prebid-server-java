@@ -162,6 +162,23 @@ public class ActivityInfrastructureDebugTest extends VertxTest {
     }
 
     @Test
+    public void emitProcessedRuleShouldReturnExpectedResultIfTraceLevelIsVerboseAndAccountIsNull() {
+        // given
+        final ActivityInfrastructureDebug debug = debug(null, TraceLevel.verbose);
+
+        // when
+        debug.emitProcessedRule(TestRule.matchAndAllow(), Rule.Result.ALLOW);
+
+        // then
+        assertThat(debug.trace()).containsExactly(ExtTraceActivityRule.of(
+                "Processing rule.",
+                TextNode.valueOf("TestRule"),
+                Rule.Result.ALLOW));
+        verify(metrics).updateRequestsActivityProcessedRulesCount();
+        verifyNoMoreInteractions(metrics);
+    }
+
+    @Test
     public void emitProcessedRuleShouldLogModuleWhenModuleIsSkipped() {
         // given
         final ActivityInfrastructureDebug debug = debug(TraceLevel.verbose);
@@ -368,7 +385,25 @@ public class ActivityInfrastructureDebugTest extends VertxTest {
         verifyNoMoreInteractions(metrics);
     }
 
+    @Test
+    public void updateActivityMetricsShouldReturnExpectedResultIfTraceLevelIsVerboseAndAccountIsNull() {
+        // given
+        final ActivityInfrastructureDebug debug = debug(null, TraceLevel.verbose);
+
+        // when
+        debug.updateActivityMetrics(Activity.CALL_BIDDER, ComponentType.BIDDER, "bidder");
+
+        // then
+        verify(metrics).updateRequestsActivityDisallowedCount(eq(Activity.CALL_BIDDER));
+        verify(metrics).updateAdapterActivityDisallowedCount(eq("bidder"), eq(Activity.CALL_BIDDER));
+        verifyNoMoreInteractions(metrics);
+    }
+
     private ActivityInfrastructureDebug debug(TraceLevel traceLevel) {
-        return new ActivityInfrastructureDebug("accountId", traceLevel, metrics, jacksonMapper);
+        return debug("accountId", traceLevel);
+    }
+
+    private ActivityInfrastructureDebug debug(String accountId, TraceLevel traceLevel) {
+        return new ActivityInfrastructureDebug(accountId, traceLevel, metrics, jacksonMapper);
     }
 }
