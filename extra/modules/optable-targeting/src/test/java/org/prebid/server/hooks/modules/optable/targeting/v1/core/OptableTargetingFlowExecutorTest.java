@@ -1,6 +1,7 @@
 package org.prebid.server.hooks.modules.optable.targeting.v1.core;
 
 import com.iab.openrtb.request.BidRequest;
+import com.iab.openrtb.request.User;
 import io.vertx.core.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -206,11 +207,12 @@ public class OptableTargetingFlowExecutorTest extends BaseOptableTest {
 
         final AuctionRequestPayload enrichedPayload = result.payloadUpdate()
                 .apply(AuctionRequestPayloadImpl.of(givenBidRequestWithUser(givenUser())));
-        assertThat(enrichedPayload.bidRequest().getUser().getExt().getProperty("optable")).isNull();
-        assertThat(enrichedPayload.bidRequest().getUser().getEids())
-                .isEqualTo(targetingResult.getOrtb2().getUser().getEids());
-        assertThat(enrichedPayload.bidRequest().getUser().getData())
-                .isEqualTo(targetingResult.getOrtb2().getUser().getData());
+        final User user = enrichedPayload.bidRequest().getUser();
+        final org.prebid.server.hooks.modules.optable.targeting.model.openrtb.User targetingUser =
+                targetingResult.getOrtb2().getUser();
+        assertThat(user.getExt().getProperty("optable")).isNull();
+        assertThat(user.getEids()).isEqualTo(targetingUser.getEids());
+        assertThat(user.getData()).isEqualTo(targetingUser.getData());
 
         verify(targetingRequestExecutor).makeRequest(any(), any(), any(), same(timeout));
     }

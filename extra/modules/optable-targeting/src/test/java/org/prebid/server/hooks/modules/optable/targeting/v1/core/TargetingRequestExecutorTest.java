@@ -177,6 +177,43 @@ public class TargetingRequestExecutorTest extends BaseOptableTest {
     }
 
     @Test
+    public void makeRequestShouldMaskEidsWhenTheirTransmitIsNotAllowed() {
+        // given
+        final User user = User.builder()
+                .id("userId")
+                .eids(List.of(Eid.builder().source("source").build()))
+                .geo(Geo.builder().country("country").build())
+                .ext(givenExtUserWithId5Signature("signature"))
+                .build();
+        final BidRequest bidRequest = BidRequest.builder().user(user).build();
+        givenAuctionContext(bidRequest);
+
+        when(activityInfrastructure.isAllowed(eq(Activity.TRANSMIT_UFPD), any())).thenReturn(true);
+        when(activityInfrastructure.isAllowed(eq(Activity.TRANSMIT_EIDS), any())).thenReturn(false);
+        when(activityInfrastructure.isAllowed(eq(Activity.TRANSMIT_GEO), any())).thenReturn(true);
+
+        final Future<TargetingResult> targetingFuture = Future.succeededFuture(givenTargetingResult());
+        when(optableTargeting.getTargeting(any(), any(), any(), any())).thenReturn(targetingFuture);
+
+        // when
+        target.makeRequest(
+                auctionRequestPayload, invocationContext, givenOptableTargetingProperties(false), timeout);
+
+        // then
+        final ArgumentCaptor<BidRequest> bidRequestCaptor = ArgumentCaptor.forClass(BidRequest.class);
+        final ArgumentCaptor<OptableAttributes> attributesCaptor = ArgumentCaptor.forClass(OptableAttributes.class);
+        verify(optableTargeting).getTargeting(any(), bidRequestCaptor.capture(), attributesCaptor.capture(), any());
+
+        final User maskedUser = bidRequestCaptor.getValue().getUser();
+        assertThat(maskedUser).isNotNull()
+                .returns("userId", User::getId)
+                .returns(Geo.builder().country("country").build(), User::getGeo);
+        assertThat(maskedUser.getEids()).isNull();
+        assertThat(attributesCaptor.getValue())
+                .returns("signature", OptableAttributes::getId5Signature);
+    }
+
+    @Test
     public void makeRequestShouldMaskDeviceIpAndGeoWhenGeoTransmitIsNotAllowed() {
         // given
         final User user = User.builder()

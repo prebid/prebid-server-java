@@ -58,7 +58,7 @@ accounts:
                 "processed-auction-request": {
                   "groups": [
                     {
-                      "timeout": 600,
+                      "timeout": 50,
                       "hook-sequence": [
                         {
                           "module-code": "optable-targeting",

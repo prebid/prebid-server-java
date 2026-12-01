@@ -1,5 +1,6 @@
 package org.prebid.server.hooks.modules.optable.targeting.v1;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.vertx.core.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,9 @@ import static org.mockito.Mockito.when;
 class OptableTargetingProcessedAuctionRequestHookTest extends BaseOptableTest {
 
     @Mock
+    private ConfigResolver configResolver;
+
+    @Mock
     private OptableTargetingFlowExecutor optableTargetingFlowExecutor;
 
     @Mock
@@ -41,9 +45,7 @@ class OptableTargetingProcessedAuctionRequestHookTest extends BaseOptableTest {
 
     @BeforeEach
     void setUp() {
-        target = new OptableTargetingProcessedAuctionRequestHook(
-                new ConfigResolver(mapper, jsonMerger, givenOptableTargetingProperties(false)),
-                optableTargetingFlowExecutor);
+        target = new OptableTargetingProcessedAuctionRequestHook(configResolver, optableTargetingFlowExecutor);
     }
 
     @Test
@@ -55,8 +57,11 @@ class OptableTargetingProcessedAuctionRequestHookTest extends BaseOptableTest {
     @Test
     void callShouldInvokeSyncOptableTargetingFlowWithResolvedPropertiesAndNewModuleContextWhenModuleContextIsAbsent() {
         // given
+        final ObjectNode accountConfig = mapper.createObjectNode();
         when(invocationContext.moduleContext()).thenReturn(null);
-        when(invocationContext.accountConfig()).thenReturn(givenAccountConfig("key", "tenant", "origin", true));
+        when(invocationContext.accountConfig()).thenReturn(accountConfig);
+        final OptableTargetingProperties properties = givenOptableTargetingProperties(false);
+        when(configResolver.resolve(accountConfig)).thenReturn(properties);
         final InvocationResult<AuctionRequestPayload> flowExecutorResult = givenInvocationResult();
         when(optableTargetingFlowExecutor.executeSyncOptableTargetingFlow(any(), any(), any(), any()))
                 .thenReturn(Future.succeededFuture(flowExecutorResult));
@@ -69,15 +74,11 @@ class OptableTargetingProcessedAuctionRequestHookTest extends BaseOptableTest {
         assertThat(future.result()).isSameAs(flowExecutorResult);
 
         final ArgumentCaptor<ModuleContext> moduleContextCaptor = ArgumentCaptor.forClass(ModuleContext.class);
-        final ArgumentCaptor<OptableTargetingProperties> propertiesCaptor =
-                ArgumentCaptor.forClass(OptableTargetingProperties.class);
+        verify(configResolver).resolve(accountConfig);
         verify(optableTargetingFlowExecutor).executeSyncOptableTargetingFlow(
                 same(auctionRequestPayload), same(invocationContext), moduleContextCaptor.capture(),
-                propertiesCaptor.capture());
+                same(properties));
         assertThat(moduleContextCaptor.getValue()).isNotNull();
-        assertThat(propertiesCaptor.getValue())
-                .returns("tenant", OptableTargetingProperties::getTenant)
-                .returns("origin", OptableTargetingProperties::getOrigin);
     }
 
     @Test
@@ -85,7 +86,8 @@ class OptableTargetingProcessedAuctionRequestHookTest extends BaseOptableTest {
         // given
         final ModuleContext moduleContext = new ModuleContext();
         when(invocationContext.moduleContext()).thenReturn(moduleContext);
-        when(invocationContext.accountConfig()).thenReturn(givenAccountConfig("key", "tenant", "origin", true));
+        when(invocationContext.accountConfig()).thenReturn(mapper.createObjectNode());
+        when(configResolver.resolve(any())).thenReturn(givenOptableTargetingProperties(false));
         when(optableTargetingFlowExecutor.executeSyncOptableTargetingFlow(any(), any(), any(), any()))
                 .thenReturn(Future.succeededFuture(givenInvocationResult()));
 

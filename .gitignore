@@ -5,7 +5,6 @@
 *.classpath
 
 .vscode/
-.vscode_old/
 *.project
 *.factorypath
 
