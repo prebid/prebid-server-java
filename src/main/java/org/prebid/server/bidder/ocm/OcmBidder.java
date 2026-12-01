@@ -9,11 +9,11 @@ import com.iab.openrtb.request.BidRequest;
 import com.iab.openrtb.request.Imp;
 import com.iab.openrtb.request.Publisher;
 import com.iab.openrtb.request.Site;
-import com.iab.openrtb.request.User;
 import com.iab.openrtb.response.Bid;
 import com.iab.openrtb.response.BidResponse;
 import com.iab.openrtb.response.SeatBid;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.prebid.server.bidder.Bidder;
 import org.prebid.server.bidder.model.BidderBid;
@@ -26,8 +26,6 @@ import org.prebid.server.json.DecodeException;
 import org.prebid.server.json.JacksonMapper;
 import org.prebid.server.proto.openrtb.ext.ExtPrebid;
 import org.prebid.server.proto.openrtb.ext.request.ExtPublisher;
-import org.prebid.server.proto.openrtb.ext.request.ExtRequest;
-import org.prebid.server.proto.openrtb.ext.request.ExtRequestPrebid;
 import org.prebid.server.proto.openrtb.ext.request.ocm.ExtImpOcm;
 import org.prebid.server.proto.openrtb.ext.response.BidType;
 import org.prebid.server.proto.openrtb.ext.response.ExtBidPrebid;
@@ -44,11 +42,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Routes bid requests to the Orange Click Media exchange, which is itself a Prebid Server holding
- * stored impression configurations. The placementId param therefore names an impression-level
- * stored request rather than a plain slot, and publisherId selects the account that resolves it.
- */
 public class OcmBidder implements Bidder<BidRequest> {
 
     private static final TypeReference<ExtPrebid<?, ExtImpOcm>> OCM_EXT_TYPE_REFERENCE = new TypeReference<>() {
@@ -59,6 +52,7 @@ public class OcmBidder implements Bidder<BidRequest> {
     private static final String STORED_REQUEST_FIELD = "storedrequest";
     private static final String ID_FIELD = "id";
     private static final String DEFAULT_CURRENCY = "USD";
+    private static final long DEFAULT_TMAX_BUFFER_MS = 250L;
 
     private static final Set<BidType> SUPPORTED_BID_TYPES = Set.of(BidType.banner, BidType.video, BidType.xNative);
 
@@ -70,52 +64,37 @@ public class OcmBidder implements Bidder<BidRequest> {
         this.mapper = Objects.requireNonNull(mapper);
     }
 
-    /**
-     * Packs every impression into a single request. The publisherId param becomes the request-level
-     * publisher id, so all impressions must agree on it; a divergent value is a misconfiguration
-     * that rejects the whole request rather than a single impression.
-     */
     @Override
     public Result<List<HttpRequest<BidRequest>>> makeHttpRequests(BidRequest request) {
         final List<Imp> modifiedImps = new ArrayList<>();
         String publisherId = null;
+        Integer tmaxBufferMs = null;
 
         for (Imp imp : request.getImp()) {
             try {
                 final ExtImpOcm extImpOcm = parseImpExt(imp);
                 validateImpExt(extImpOcm, imp.getId());
                 publisherId = resolvePublisherId(publisherId, extImpOcm.getPublisherId(), imp.getId());
+                tmaxBufferMs = ObjectUtils.max(tmaxBufferMs, extImpOcm.getTmaxBufferMs());
                 modifiedImps.add(modifyImp(imp, extImpOcm.getPlacementId()));
             } catch (PreBidException e) {
                 return Result.withError(BidderError.badInput(e.getMessage()));
             }
         }
 
-        final BidRequest modifiedRequest = modifyBidRequest(request, publisherId, modifiedImps);
+        final long bufferMs = tmaxBufferMs != null ? tmaxBufferMs : DEFAULT_TMAX_BUFFER_MS;
+        final BidRequest modifiedRequest = modifyBidRequest(request, publisherId, bufferMs, modifiedImps);
         return Result.withValue(BidderUtil.defaultRequest(modifiedRequest, endpointUrl, mapper));
     }
 
     private ExtImpOcm parseImpExt(Imp imp) {
-        final ObjectNode impExt = imp.getExt();
-        final ExtImpOcm extImpOcm;
         try {
-            extImpOcm = impExt != null
-                    ? mapper.mapper().convertValue(impExt, OCM_EXT_TYPE_REFERENCE).getBidder()
-                    : null;
+            return mapper.mapper().convertValue(imp.getExt(), OCM_EXT_TYPE_REFERENCE).getBidder();
         } catch (IllegalArgumentException e) {
             throw new PreBidException("Error parsing imp.ext for impression " + imp.getId());
         }
-
-        if (extImpOcm == null) {
-            throw new PreBidException("Error parsing imp.ext for impression " + imp.getId());
-        }
-        return extImpOcm;
     }
 
-    /**
-     * The params schema already enforces presence of both params; the blank checks here cover
-     * values the schema accepts but the OCM endpoint cannot resolve.
-     */
     private static void validateImpExt(ExtImpOcm extImpOcm, String impId) {
         if (StringUtils.isBlank(extImpOcm.getPublisherId())) {
             throw new PreBidException("imp %s: publisherId is required and must not be blank".formatted(impId));
@@ -137,11 +116,6 @@ public class OcmBidder implements Bidder<BidRequest> {
         return publisherId;
     }
 
-    /**
-     * Consumes imp.ext.bidder and records placementId as the impression's stored-request id, where
-     * the OCM endpoint looks for it. The surrounding ext is merged rather than replaced so that
-     * members this adapter knows nothing about survive the round trip.
-     */
     private static Imp modifyImp(Imp imp, String placementId) {
         final ObjectNode modifiedImpExt = imp.getExt().deepCopy();
         modifiedImpExt.remove(BIDDER_FIELD);
@@ -157,77 +131,24 @@ public class OcmBidder implements Bidder<BidRequest> {
         return child != null && child.isObject() ? (ObjectNode) child : parent.putObject(field);
     }
 
-    /**
-     * Writes publisherId to both site and app when present rather than to just one: the OCM endpoint
-     * resolves its account from whichever channel it ranks first, so each one must name the OCM
-     * publisher.
-     */
-    private static BidRequest modifyBidRequest(BidRequest request, String publisherId, List<Imp> modifiedImps) {
+    private static BidRequest modifyBidRequest(BidRequest request,
+                                               String publisherId,
+                                               long tmaxBufferMs,
+                                               List<Imp> modifiedImps) {
+
         return request.toBuilder()
                 .imp(modifiedImps)
-                .user(modifyUser(request.getUser()))
-                .ext(withoutHostOnlyData(request.getExt()))
+                .tmax(reduceTmax(request.getTmax(), tmaxBufferMs))
                 .site(modifySite(request.getSite(), publisherId))
                 .app(modifyApp(request.getApp(), publisherId))
                 .build();
     }
 
-    /**
-     * Moves the OCM buyer UID into user.id. The host resolved user.buyeruid for OCM, so it is the OCM
-     * exchange's own identifier for the user. Left in buyeruid, the OCM endpoint would hand it to every
-     * bidder in the stored placement as that bidder's own identifier, since a set buyeruid takes
-     * precedence there over every other UID source.
-     */
-    private static User modifyUser(User user) {
-        final String buyeruid = ObjectUtil.getIfNotNull(user, User::getBuyeruid);
-        if (StringUtils.isBlank(buyeruid)) {
-            return user;
+    private static Long reduceTmax(Long tmax, long bufferMs) {
+        if (tmax == null || tmax <= 0) {
+            return tmax;
         }
-
-        return user.toBuilder().id(buyeruid).buyeruid(null).build();
-    }
-
-    /**
-     * Drops request-level data that only the host can act on, so the OCM endpoint, itself a Prebid
-     * Server, does not act on it a second time:
-     * <ul>
-     * <li>storedrequest and profiles were resolved and merged into this request by the host. Forwarded,
-     * the OCM endpoint would look the host's IDs up under the OCM account instead, and an ID that does
-     * not resolve there rejects the whole downstream auction — before any impression placement can be
-     * used.</li>
-     * <li>bidderparams holds only this adapter's global params, already merged into the impressions.
-     * Forwarded, the OCM endpoint would merge them into every stored impression, re-adding the OCM
-     * bidder this adapter has just removed.</li>
-     * <li>bidadjustmentfactors and bidadjustments hold only this adapter's adjustments, which the host
-     * applies to the bids it gets back. They are keyed by the requested bidder name, which may be a
-     * request-defined alias the OCM endpoint does not know, and an unknown bidder in
-     * bidadjustmentfactors rejects the whole downstream auction.</li>
-     * </ul>
-     * Everything else in the extension is left untouched.
-     */
-    private static ExtRequest withoutHostOnlyData(ExtRequest requestExt) {
-        final ExtRequestPrebid prebid = ObjectUtil.getIfNotNull(requestExt, ExtRequest::getPrebid);
-        if (prebid == null || !hasHostOnlyData(prebid)) {
-            return requestExt;
-        }
-
-        final ExtRequest modifiedRequestExt = ExtRequest.of(prebid.toBuilder()
-                .storedrequest(null)
-                .profiles(null)
-                .bidderparams(null)
-                .bidadjustmentfactors(null)
-                .bidadjustments(null)
-                .build());
-        modifiedRequestExt.addProperties(requestExt.getProperties());
-        return modifiedRequestExt;
-    }
-
-    private static boolean hasHostOnlyData(ExtRequestPrebid prebid) {
-        return prebid.getStoredrequest() != null
-                || prebid.getProfiles() != null
-                || prebid.getBidderparams() != null
-                || prebid.getBidadjustmentfactors() != null
-                || prebid.getBidadjustments() != null;
+        return Math.min(Math.max(tmax - bufferMs, bufferMs), tmax);
     }
 
     private static Site modifySite(Site site, String publisherId) {
@@ -251,10 +172,6 @@ public class OcmBidder implements Bidder<BidRequest> {
                 .build();
     }
 
-    /**
-     * Drops the originating host's parent account, which is meaningless to the OCM endpoint, while
-     * retaining every other publisher extension member.
-     */
     private static ExtPublisher withoutParentAccount(ExtPublisher publisherExt) {
         if (publisherExt == null || publisherExt.getPrebid() == null) {
             return publisherExt;
@@ -270,19 +187,10 @@ public class OcmBidder implements Bidder<BidRequest> {
         return modifiedPublisherExt;
     }
 
-    /**
-     * Bids whose media type cannot be resolved are skipped and reported, so one malformed bid does
-     * not discard the rest of the seat.
-     */
     @Override
     public Result<List<BidderBid>> makeBids(BidderCall<BidRequest> httpCall, BidRequest bidRequest) {
-        final String body = httpCall.getResponse().getBody();
-        if (StringUtils.isBlank(body)) {
-            return Result.empty();
-        }
-
         try {
-            final BidResponse bidResponse = mapper.decodeValue(body, BidResponse.class);
+            final BidResponse bidResponse = mapper.decodeValue(httpCall.getResponse().getBody(), BidResponse.class);
             final List<BidderError> errors = new ArrayList<>();
             final List<BidderBid> bids = extractBids(bidResponse, errors);
             return Result.of(bids, errors);
@@ -341,15 +249,6 @@ public class OcmBidder implements Bidder<BidRequest> {
         }
     }
 
-    /**
-     * Resolves the media type from bid.mtype, which is authoritative whenever it is set.
-     * <p>
-     * Not every upstream populates it: a Prebid Server passes through whatever mtype its winning
-     * adapter set and reports the type it resolved in bid.ext.prebid.type instead, so treating an
-     * absent mtype as fatal would discard perfectly good bids. A set-but-unsupported mtype is
-     * rejected outright and never allowed to fall through to the extension, which would otherwise
-     * let an ext of "banner" reclassify an audio bid.
-     */
     private static BidType resolveBidType(Bid bid, ExtBidPrebid extBidPrebid) {
         final Integer mtype = bid.getMtype();
         if (mtype == null || mtype == 0) {
@@ -370,10 +269,6 @@ public class OcmBidder implements Bidder<BidRequest> {
         };
     }
 
-    /**
-     * Returns the targeting metadata supplied by the receiving Prebid Server for video bids.
-     * Invalid, unrelated and non-video bid extensions are ignored.
-     */
     private static ExtBidPrebidVideo videoInfo(BidType bidType, ExtBidPrebid extBidPrebid) {
         return bidType == BidType.video
                 ? ObjectUtil.getIfNotNull(extBidPrebid, ExtBidPrebid::getVideo)

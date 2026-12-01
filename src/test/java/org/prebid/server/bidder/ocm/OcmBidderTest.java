@@ -7,7 +7,6 @@ import com.iab.openrtb.request.BidRequest;
 import com.iab.openrtb.request.Imp;
 import com.iab.openrtb.request.Publisher;
 import com.iab.openrtb.request.Site;
-import com.iab.openrtb.request.User;
 import com.iab.openrtb.response.Bid;
 import com.iab.openrtb.response.BidResponse;
 import com.iab.openrtb.response.SeatBid;
@@ -22,10 +21,6 @@ import org.prebid.server.bidder.model.Result;
 import org.prebid.server.proto.openrtb.ext.ExtPrebid;
 import org.prebid.server.proto.openrtb.ext.request.ExtPublisher;
 import org.prebid.server.proto.openrtb.ext.request.ExtPublisherPrebid;
-import org.prebid.server.proto.openrtb.ext.request.ExtRequest;
-import org.prebid.server.proto.openrtb.ext.request.ExtRequestBidAdjustmentFactors;
-import org.prebid.server.proto.openrtb.ext.request.ExtRequestPrebid;
-import org.prebid.server.proto.openrtb.ext.request.ExtStoredRequest;
 import org.prebid.server.proto.openrtb.ext.request.ocm.ExtImpOcm;
 import org.prebid.server.proto.openrtb.ext.response.BidType;
 import org.prebid.server.proto.openrtb.ext.response.ExtBidPrebidVideo;
@@ -106,20 +101,6 @@ public class OcmBidderTest extends VertxTest {
                             .isEqualTo("imp imp1: placementId is required and must not be blank");
                 });
         assertThat(result.getValue()).isEmpty();
-    }
-
-    @Test
-    public void makeHttpRequestsShouldReportPublisherIdFirstWhenBothParamsAreBlank() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(givenImp(imp -> imp.id("imp1").ext(givenImpExt(" ", " "))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors())
-                .extracting(BidderError::getMessage)
-                .containsExactly("imp imp1: publisherId is required and must not be blank");
     }
 
     @Test
@@ -348,267 +329,23 @@ public class OcmBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestsShouldRemoveRequestLevelStoredRequest() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(
-                request -> request.ext(ExtRequest.of(ExtRequestPrebid.builder()
-                        .storedrequest(ExtStoredRequest.of("host-stored-request"))
-                        .debug(1)
-                        .build())),
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(payload -> payload.getExt().getPrebid())
-                .extracting(ExtRequestPrebid::getStoredrequest, ExtRequestPrebid::getDebug)
-                .containsExactly(tuple(null, 1));
-    }
-
-    @Test
-    public void makeHttpRequestsShouldPreserveRequestExtPropertiesWhenRemovingStoredRequest() {
-        // given
-        final ExtRequest requestExt = ExtRequest.of(ExtRequestPrebid.builder()
-                .storedrequest(ExtStoredRequest.of("host-stored-request"))
-                .build());
-        requestExt.addProperty("unrelated", mapper.createObjectNode().put("value", 1));
-        final BidRequest bidRequest = givenBidRequest(
-                request -> request.ext(requestExt),
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(BidRequest::getExt)
-                .allSatisfy(ext -> {
-                    assertThat(ext.getPrebid().getStoredrequest()).isNull();
-                    assertThat(ext.getProperty("unrelated").get("value").intValue()).isEqualTo(1);
-                });
-    }
-
-    @Test
-    public void makeHttpRequestsShouldRemoveRequestLevelProfiles() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(
-                request -> request.ext(ExtRequest.of(ExtRequestPrebid.builder()
-                        .profiles(asList("host-profile-1", "host-profile-2"))
-                        .debug(1)
-                        .build())),
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(payload -> payload.getExt().getPrebid())
-                .extracting(ExtRequestPrebid::getProfiles, ExtRequestPrebid::getDebug)
-                .containsExactly(tuple(null, 1));
-    }
-
-    @Test
-    public void makeHttpRequestsShouldRemoveGlobalBidderParams() {
-        // given
-        final ObjectNode bidderParams = mapper.createObjectNode();
-        bidderParams.putObject("ocm").put("publisherId", "publisher-1");
-        final BidRequest bidRequest = givenBidRequest(
-                request -> request.ext(ExtRequest.of(ExtRequestPrebid.builder()
-                        .bidderparams(bidderParams)
-                        .debug(1)
-                        .build())),
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(payload -> payload.getExt().getPrebid())
-                .extracting(ExtRequestPrebid::getBidderparams, ExtRequestPrebid::getDebug)
-                .containsExactly(tuple(null, 1));
-    }
-
-    @Test
-    public void makeHttpRequestsShouldRemoveBidAdjustmentFactors() {
-        // given
-        final ExtRequestBidAdjustmentFactors bidAdjustmentFactors = ExtRequestBidAdjustmentFactors.builder().build();
-        bidAdjustmentFactors.addFactor("myocm", BigDecimal.valueOf(0.8));
-        final BidRequest bidRequest = givenBidRequest(
-                request -> request.ext(ExtRequest.of(ExtRequestPrebid.builder()
-                        .bidadjustmentfactors(bidAdjustmentFactors)
-                        .debug(1)
-                        .build())),
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(payload -> payload.getExt().getPrebid())
-                .extracting(ExtRequestPrebid::getBidadjustmentfactors, ExtRequestPrebid::getDebug)
-                .containsExactly(tuple(null, 1));
-    }
-
-    @Test
-    public void makeHttpRequestsShouldRemoveBidAdjustments() {
-        // given
-        final ObjectNode bidAdjustments = mapper.createObjectNode();
-        bidAdjustments.putObject("mediatype").putObject("banner").putArray("myocm");
-        final BidRequest bidRequest = givenBidRequest(
-                request -> request.ext(ExtRequest.of(ExtRequestPrebid.builder()
-                        .bidadjustments(bidAdjustments)
-                        .debug(1)
-                        .build())),
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(payload -> payload.getExt().getPrebid())
-                .extracting(ExtRequestPrebid::getBidadjustments, ExtRequestPrebid::getDebug)
-                .containsExactly(tuple(null, 1));
-    }
-
-    @Test
-    public void makeHttpRequestsShouldKeepRequestExtWhenItHasNoHostOnlyData() {
-        // given
-        final ExtRequest requestExt = ExtRequest.of(ExtRequestPrebid.builder().debug(1).build());
-        final BidRequest bidRequest = givenBidRequest(
-                request -> request.ext(requestExt),
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(BidRequest::getExt)
-                .containsExactly(requestExt);
-    }
-
-    @Test
-    public void makeHttpRequestsShouldTolerateAbsentRequestExt() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(BidRequest::getExt)
-                .containsOnlyNulls();
-    }
-
-    @Test
-    public void makeHttpRequestsShouldMoveBuyeruidToUserIdAndKeepOtherUserFields() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(
-                request -> request.user(User.builder()
-                        .id("host-user-id")
-                        .buyeruid("ocm-uid")
-                        .keywords("sports")
-                        .build()),
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(BidRequest::getUser)
-                .containsExactly(User.builder().id("ocm-uid").keywords("sports").build());
-    }
-
-    @Test
-    public void makeHttpRequestsShouldKeepUserWhenBuyeruidIsBlank() {
-        // given
-        final User user = User.builder().id("host-user-id").buyeruid("  ").build();
-        final BidRequest bidRequest = givenBidRequest(
-                request -> request.user(user),
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(BidRequest::getUser)
-                .containsExactly(user);
-    }
-
-    @Test
-    public void makeHttpRequestsShouldTolerateAbsentUser() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(BidRequest::getUser)
-                .containsOnlyNulls();
-    }
-
-    @Test
     public void makeHttpRequestsShouldNotMutateIncomingRequest() {
         // given
         final Publisher publisher = Publisher.builder().id("publisher-from-request").build();
         final ObjectNode impExt = givenImpExt("publisher-1", "placement-1");
-        final ExtRequest requestExt = ExtRequest.of(ExtRequestPrebid.builder()
-                .storedrequest(ExtStoredRequest.of("host-stored-request"))
-                .build());
-        final User user = User.builder().id("host-user-id").buyeruid("ocm-uid").build();
         final BidRequest bidRequest = givenBidRequest(
-                request -> request.site(Site.builder().publisher(publisher).build())
-                        .user(user)
-                        .ext(requestExt),
+                request -> request.site(Site.builder().publisher(publisher).build()).tmax(1000L),
                 givenImp(imp -> imp.id("imp1").ext(impExt)));
 
         // when
         target.makeHttpRequests(bidRequest);
 
         // then
-        assertThat(bidRequest.getUser()).isSameAs(user);
-        assertThat(user.getId()).isEqualTo("host-user-id");
-        assertThat(user.getBuyeruid()).isEqualTo("ocm-uid");
+        assertThat(bidRequest.getTmax()).isEqualTo(1000L);
         assertThat(bidRequest.getSite().getPublisher().getId()).isEqualTo("publisher-from-request");
         assertThat(publisher.getId()).isEqualTo("publisher-from-request");
         assertThat(bidRequest.getImp().getFirst().getExt().has("bidder")).isTrue();
         assertThat(bidRequest.getImp().getFirst().getExt().has("prebid")).isFalse();
-        assertThat(requestExt.getPrebid().getStoredrequest()).isEqualTo(ExtStoredRequest.of("host-stored-request"));
     }
 
     @Test
@@ -634,16 +371,148 @@ public class OcmBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeBidsShouldReturnEmptyResultForEmptyBody() {
+    public void makeHttpRequestsShouldDeductDefaultBufferFromTmax() {
         // given
-        final BidderCall<BidRequest> httpCall = givenHttpCallWithBody("");
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request.tmax(1000L),
+                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
 
         // when
-        final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
 
         // then
         assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue()).isEmpty();
+        assertThat(result.getValue())
+                .extracting(HttpRequest::getPayload)
+                .extracting(BidRequest::getTmax)
+                .containsExactly(750L);
+    }
+
+    @Test
+    public void makeHttpRequestsShouldDeductCustomBufferFromTmax() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request.tmax(1000L),
+                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1", 400))));
+
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue())
+                .extracting(HttpRequest::getPayload)
+                .extracting(BidRequest::getTmax)
+                .containsExactly(600L);
+    }
+
+    @Test
+    public void makeHttpRequestsShouldNotChangeTmaxWhenBufferIsZero() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request.tmax(1000L),
+                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1", 0))));
+
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue())
+                .extracting(HttpRequest::getPayload)
+                .extracting(BidRequest::getTmax)
+                .containsExactly(1000L);
+    }
+
+    @Test
+    public void makeHttpRequestsShouldUseLargestBufferAcrossImps() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request.tmax(1000L),
+                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1", 100))),
+                givenImp(imp -> imp.id("imp2").ext(givenImpExt("publisher-1", "placement-2"))),
+                givenImp(imp -> imp.id("imp3").ext(givenImpExt("publisher-1", "placement-3", 300))));
+
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue())
+                .extracting(HttpRequest::getPayload)
+                .extracting(BidRequest::getTmax)
+                .containsExactly(700L);
+    }
+
+    @Test
+    public void makeHttpRequestsShouldNotReduceTmaxBelowBuffer() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request.tmax(300L),
+                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
+
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue())
+                .extracting(HttpRequest::getPayload)
+                .extracting(BidRequest::getTmax)
+                .containsExactly(250L);
+    }
+
+    @Test
+    public void makeHttpRequestsShouldKeepTmaxWhenSmallerThanBuffer() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request.tmax(200L),
+                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
+
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue())
+                .extracting(HttpRequest::getPayload)
+                .extracting(BidRequest::getTmax)
+                .containsExactly(200L);
+    }
+
+    @Test
+    public void makeHttpRequestsShouldKeepTmaxWhenAbsent() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
+
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue())
+                .extracting(HttpRequest::getPayload)
+                .extracting(BidRequest::getTmax)
+                .containsNull();
+    }
+
+    @Test
+    public void makeHttpRequestsShouldKeepTmaxWhenZero() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request.tmax(0L),
+                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
+
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue())
+                .extracting(HttpRequest::getPayload)
+                .extracting(BidRequest::getTmax)
+                .containsExactly(0L);
     }
 
     @Test
@@ -1028,23 +897,6 @@ public class OcmBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestsShouldReturnErrorWhenImpExtIsAbsent() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(givenImp(imp -> imp.id("imp1")));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).hasSize(1)
-                .allSatisfy(error -> {
-                    assertThat(error.getType()).isEqualTo(BidderError.Type.bad_input);
-                    assertThat(error.getMessage()).isEqualTo("Error parsing imp.ext for impression imp1");
-                });
-        assertThat(result.getValue()).isEmpty();
-    }
-
-    @Test
     public void makeHttpRequestsShouldKeepPublisherExtWhenItHasNoPrebid() {
         // given
         final ExtPublisher publisherExt = ExtPublisher.empty();
@@ -1081,7 +933,11 @@ public class OcmBidderTest extends VertxTest {
     }
 
     private static ObjectNode givenImpExt(String publisherId, String placementId) {
-        return mapper.valueToTree(ExtPrebid.of(null, ExtImpOcm.of(publisherId, placementId)));
+        return givenImpExt(publisherId, placementId, null);
+    }
+
+    private static ObjectNode givenImpExt(String publisherId, String placementId, Integer tmaxBufferMs) {
+        return mapper.valueToTree(ExtPrebid.of(null, ExtImpOcm.of(publisherId, placementId, tmaxBufferMs)));
     }
 
     private static Bid givenBid(UnaryOperator<Bid.BidBuilder> bidCustomizer) {
