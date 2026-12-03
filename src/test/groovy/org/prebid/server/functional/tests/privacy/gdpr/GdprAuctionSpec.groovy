@@ -296,7 +296,7 @@ class GdprAuctionSpec extends PrivacyBaseSpec {
         assert seatNonBid.nonBid[0].impId == bidRequest.imp[0].id
         assert seatNonBid.nonBid[0].statusCode == REQUEST_BLOCKED_PRIVACY
 
-        and: "Seat bid should be empty"
+        and: "seatbid should be empty"
         assert response.seatbid.isEmpty()
     }
 
