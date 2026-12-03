@@ -20,11 +20,15 @@ import org.prebid.server.functional.model.response.auction.Prebid
 import org.prebid.server.functional.service.PrebidServerService
 import org.prebid.server.functional.tests.module.ModuleBaseSpec
 import org.prebid.server.functional.util.PBSUtils
+import spock.lang.IgnoreRest
 
 import java.time.Instant
 
 import static org.prebid.server.functional.model.bidder.BidderName.GENERIC
 import static org.prebid.server.functional.model.bidder.BidderName.GENERIC_CAMEL_CASE
+import static org.prebid.server.functional.model.bidder.BidderName.OPENX
+import static org.prebid.server.functional.model.request.auction.BidRequest.getDefaultAudioRequest
+import static org.prebid.server.functional.model.request.auction.BidRequest.defaultNativeRequest
 import static org.prebid.server.functional.model.request.auction.BidRequest.getDefaultBidRequest
 import static org.prebid.server.functional.model.request.auction.BidRequest.getDefaultVideoRequest
 import static org.prebid.server.functional.model.request.auction.DistributionChannel.APP
@@ -835,10 +839,10 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
         where:
         bidderName                             | bidResponseMediaType | bidRequest
-        []                                     | VIDEO                | BidRequest.defaultBidRequest.tap { ext.prebid.returnAllBidStatus = true }
-        [BidderName.GENER_X]                   | BANNER               | BidRequest.defaultAudioRequest.tap { ext.prebid.returnAllBidStatus = true }
-        [BidderName.WILDCARD]                  | AUDIO                | BidRequest.defaultNativeRequest.tap { ext.prebid.returnAllBidStatus = true }
-        [BidderName.UNKNOWN, BidderName.BOGUS] | NATIVE               | BidRequest.defaultVideoRequest.tap { ext.prebid.returnAllBidStatus = true }
+        []                                     | VIDEO                | defaultBidRequest.tap { ext.prebid.returnAllBidStatus = true }
+        [BidderName.GENER_X]                   | BANNER               | defaultAudioRequest.tap { ext.prebid.returnAllBidStatus = true }
+        [BidderName.WILDCARD]                  | AUDIO                | defaultNativeRequest.tap { ext.prebid.returnAllBidStatus = true }
+        [BidderName.UNKNOWN, BidderName.BOGUS] | NATIVE               | defaultVideoRequest.tap { ext.prebid.returnAllBidStatus = true }
     }
 
     def "PBS should reject auction with 353 code when enabled suppress ibv and imp with media type Banner and bid response meta media type with Video"() {
