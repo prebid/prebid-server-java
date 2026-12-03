@@ -775,7 +775,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
         and: "Save account with enabled response correction module and suppress ibv"
         def accountWithResponseCorrectionModule =
-                accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId(), bidderName)
+                accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId(), bidderNames)
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -803,7 +803,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         assert bidder.getBidderRequest(bidRequest.id)
 
         where:
-        bidderName << [[GENERIC_CAMEL_CASE, GENERIC],
+        bidderNames << [[GENERIC_CAMEL_CASE, GENERIC],
                         [GENERIC],
                         [GENERIC, OPENX],
                         [OPENX, GENERIC],
@@ -814,7 +814,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
     def "PBS should reject auction with 353 code when suppress IBV is enabled, imp media type and  bid response meta media type is different, and excluded list lacks request bidder"() {
         given: "Save account with enabled response correction module and suppress ibv"
         def accountWithResponseCorrectionModule =
-                accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId(), bidderName)
+                accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId(), bidderNames)
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -838,7 +838,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         assert response.seatbid.isEmpty()
 
         where:
-        bidderName                             | bidResponseMediaType | bidRequest
+        bidderNames                             | bidResponseMediaType | bidRequest
         []                                     | VIDEO                | defaultBidRequest.tap { ext.prebid.returnAllBidStatus = true }
         [BidderName.GENER_X]                   | BANNER               | defaultAudioRequest.tap { ext.prebid.returnAllBidStatus = true }
         [BidderName.WILDCARD]                  | AUDIO                | defaultNativeRequest.tap { ext.prebid.returnAllBidStatus = true }
