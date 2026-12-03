@@ -804,11 +804,11 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
         where:
         bidderName << [[GENERIC_CAMEL_CASE, GENERIC],
-                       [GENERIC],
-                       [GENERIC, OPENX],
-                       [OPENX, GENERIC],
-                       [GENERIC_CAMEL_CASE],
-                       [GENERIC, GENERIC_CAMEL_CASE],]
+                        [GENERIC],
+                        [GENERIC, OPENX],
+                        [OPENX, GENERIC],
+                        [GENERIC_CAMEL_CASE],
+                        [GENERIC, GENERIC_CAMEL_CASE],]
     }
 
     def "PBS should reject auction with 353 code when suppress IBV is enabled, imp media type and  bid response meta media type is different, and excluded list lacks request bidder"() {
