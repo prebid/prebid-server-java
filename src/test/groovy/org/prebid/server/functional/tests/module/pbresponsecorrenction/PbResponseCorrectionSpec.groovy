@@ -10,7 +10,6 @@ import org.prebid.server.functional.model.config.PbResponseCorrection
 import org.prebid.server.functional.model.config.PbsModulesConfig
 import org.prebid.server.functional.model.config.SuppressIbv
 import org.prebid.server.functional.model.db.Account
-import org.prebid.server.functional.model.request.auction.BidRequest
 import org.prebid.server.functional.model.request.auction.Imp
 import org.prebid.server.functional.model.response.auction.Adm
 import org.prebid.server.functional.model.response.auction.BidExt
@@ -20,7 +19,6 @@ import org.prebid.server.functional.model.response.auction.Prebid
 import org.prebid.server.functional.service.PrebidServerService
 import org.prebid.server.functional.tests.module.ModuleBaseSpec
 import org.prebid.server.functional.util.PBSUtils
-import spock.lang.IgnoreRest
 
 import java.time.Instant
 
@@ -648,9 +646,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
     def "PBS should process request without any errors and warning when response correction is #enabledResponseCorrection and suppress ibv is #enabledSuppressIbv"() {
         given: "Default bid request with banner and APP"
-        def bidRequest = getDefaultBidRequest(APP).tap {
-            ext.prebid.returnAllBidStatus = true
-        }
+        def bidRequest = getDefaultBidRequest(APP)
 
         and: "Save account with enabled response correction module and suppress ibv"
         def accountWithResponseCorrectionModule = accountWithResponseCorrectionModule(
@@ -692,7 +688,6 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         given: "Default bid request with APP"
         def bidRequest = getDefaultBidRequest(APP).tap {
             imp[0] = Imp.getDefaultImpression(mediaType)
-            ext.prebid.returnAllBidStatus = true
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
@@ -730,9 +725,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
     def "PBS should process request without any errors and warning when suppress ibv is enabled and bis response with meta media type is #mediaType"() {
         given: "Default bid request with banner and APP"
-        def bidRequest = getDefaultBidRequest(APP).tap {
-            ext.prebid.returnAllBidStatus = true
-        }
+        def bidRequest = getDefaultBidRequest(APP)
 
         and: "Save account with enabled response correction module and suppress ibv"
         def accountWithResponseCorrectionModule =
@@ -769,9 +762,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
     def "PBS should process request without any errors and warning when requested bidder is excluded"() {
         given: "Default bid request with banner and APP"
-        def bidRequest = getDefaultBidRequest(APP).tap {
-            ext.prebid.returnAllBidStatus = true
-        }
+        def bidRequest = getDefaultBidRequest(APP)
 
         and: "Save account with enabled response correction module and suppress ibv"
         def accountWithResponseCorrectionModule =
