@@ -63,7 +63,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId(), responseCorrectionEnabled, appVideoHtmlEnabled)
+        def accountWithResponseCorrectionModule = accountWithResponseCorrectionModule(
+                bidRequest.getAccountId(), responseCorrectionEnabled, appVideoHtmlEnabled, false)
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -106,7 +107,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -146,9 +148,10 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module and excluded bidders"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId()).tap {
-            config.hooks.modules.pbResponseCorrection.appVideoHtml.excludedBidders = [GENERIC]
-        }
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId()).tap {
+                    config.hooks.modules.pbResponseCorrection.appVideoHtml.excludedBidders = [GENERIC]
+                }
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -183,7 +186,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -222,7 +226,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -265,7 +270,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -306,7 +312,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -343,7 +350,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -390,7 +398,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -445,7 +454,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -500,7 +510,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -548,7 +559,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -593,9 +605,10 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.accountId).tap {
-            config.auction = new AccountAuctionConfig(cache: new AccountCacheConfig(enabled: false))
-        }
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndAppVideoHtml(bidRequest.accountId).tap {
+                    config.auction = new AccountAuctionConfig(cache: new AccountCacheConfig(enabled: false))
+                }
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -636,7 +649,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId(), enabledResponseCorrection, enabledSuppressIbv)
+        def accountWithResponseCorrectionModule = accountWithResponseCorrectionModule(
+                bidRequest.getAccountId(), enabledResponseCorrection, enabledSuppressIbv, false)
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -678,7 +692,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -716,7 +731,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -754,7 +770,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId(), bidderName)
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId(), bidderName)
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -792,7 +809,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
     def "PBS should reject auction with 353 code when suppress IBV is enabled, imp media type and  bid response meta media type is different, and excluded list lacks request bidder"() {
         given: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId(), bidderName)
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId(), bidderName)
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -816,7 +834,6 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         assert response.seatbid.isEmpty()
 
         where:
-        where:
         bidderName                             | bidResponseMediaType | bidRequest
         []                                     | VIDEO                | BidRequest.defaultBidRequest.tap { ext.prebid.returnAllBidStatus = true }
         [BidderName.GENER_X]                   | BANNER               | BidRequest.defaultAudioRequest.tap { ext.prebid.returnAllBidStatus = true }
@@ -831,7 +848,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -864,7 +882,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -895,7 +914,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -926,7 +946,8 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountConfigWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule =
+                accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -951,27 +972,24 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         assert response.seatbid.isEmpty()
     }
 
-    private static Account accountConfigWithResponseCorrectionModuleAndAppVideoHtml(String accountId) {
-        accountConfigWithResponseCorrectionModule(accountId, true, true, false, [])
+    private static Account accountWithResponseCorrectionModuleAndAppVideoHtml(String accountId) {
+
+        accountWithResponseCorrectionModule(
+                accountId, true, true, false)
     }
 
-    private static Account accountConfigWithResponseCorrectionModuleAndAppVideoHtml(String accountId, boolean enabledPbResponseCorrection, boolean enabledAppVideoHtml) {
-        accountConfigWithResponseCorrectionModule(accountId, enabledPbResponseCorrection, enabledAppVideoHtml, false, [])
+    private static Account accountWithResponseCorrectionModuleAndSuppressIbv(String accountId,
+                                                                             List<BidderName> excludeBidders = []) {
+
+        accountWithResponseCorrectionModule(
+                accountId, true, false, true, excludeBidders)
     }
 
-    private static Account accountConfigWithResponseCorrectionModuleAndSuppressIbv(String accountId, List<BidderName> excludeBidders = []) {
-        accountConfigWithResponseCorrectionModule(accountId, true, false, true, excludeBidders)
-    }
-
-    private static Account accountConfigWithResponseCorrectionModuleAndSuppressIbv(String accountId, boolean enabledPbResponseCorrection, boolean enabledSuppressIbv) {
-        accountConfigWithResponseCorrectionModule(accountId, enabledPbResponseCorrection, false, enabledSuppressIbv, [])
-    }
-
-    private static Account accountConfigWithResponseCorrectionModule(String accountId,
-                                                                     boolean enabledPbResponseCorrection = true,
-                                                                     boolean enabledAppVideoHtml = true,
-                                                                     boolean enabledSuppressIbv,
-                                                                     List<BidderName> excludeBidders) {
+    private static Account accountWithResponseCorrectionModule(String accountId,
+                                                               boolean enabledPbResponseCorrection,
+                                                               boolean enabledAppVideoHtml,
+                                                               boolean enabledSuppressIbv,
+                                                               List<BidderName> excludeBidders = []) {
 
         def pbResponseCorrection = new PbResponseCorrection().tap {
             enabled = enabledPbResponseCorrection
