@@ -723,7 +723,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         mediaType << [VIDEO, NATIVE, AUDIO]
     }
 
-    def "PBS should process request without any errors and warning when suppress ibv is enabled and bis response with meta media type is #mediaType"() {
+    def "PBS should process request without any errors and warning when suppress ibv is enabled and bid response with meta media type is #mediaType"() {
         given: "Default bid request with banner and APP"
         def bidRequest = getDefaultBidRequest(APP)
 
@@ -829,7 +829,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         assert response.seatbid.isEmpty()
 
         where:
-        bidderNames                             | bidResponseMediaType | bidRequest
+        bidderNames                            | bidResponseMediaType | bidRequest
         []                                     | VIDEO                | defaultBidRequest.tap { ext.prebid.returnAllBidStatus = true }
         [BidderName.GENER_X]                   | BANNER               | defaultAudioRequest.tap { ext.prebid.returnAllBidStatus = true }
         [BidderName.WILDCARD]                  | AUDIO                | defaultNativeRequest.tap { ext.prebid.returnAllBidStatus = true }
@@ -968,7 +968,6 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
     }
 
     private static Account accountWithResponseCorrectionModuleAndAppVideoHtml(String accountId) {
-
         accountWithResponseCorrectionModule(
                 accountId, true, true, false)
     }
