@@ -11,12 +11,12 @@
         <url>https://github.com/prebid/prebid-server-java</url>
         <connection>scm:git:git@github.com:prebid/prebid-server-java.git</connection>
         <developerConnection>scm:git:git@github.com:prebid/prebid-server-java.git</developerConnection>
-        <tag>HEAD</tag>
+        <tag>4.6.0</tag>
     </scm>
 
     <properties>
         <!-- Prebid Server version -->
-        <revision>4.6.0-SNAPSHOT</revision>
+        <revision>4.6.0</revision>
 
         <!-- Global project properties -->
         <java.version>25</java.version>
