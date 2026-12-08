@@ -1,7 +1,6 @@
 package org.prebid.server.bidder.riptide;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.iab.openrtb.request.App;
 import com.iab.openrtb.request.BidRequest;
@@ -20,11 +19,13 @@ import org.prebid.server.bidder.model.BidderBid;
 import org.prebid.server.bidder.model.BidderCall;
 import org.prebid.server.bidder.model.BidderError;
 import org.prebid.server.bidder.model.HttpRequest;
+import org.prebid.server.bidder.model.Price;
 import org.prebid.server.bidder.model.Result;
 import org.prebid.server.currency.CurrencyConversionService;
 import org.prebid.server.exception.PreBidException;
 import org.prebid.server.json.DecodeException;
 import org.prebid.server.json.JacksonMapper;
+import org.prebid.server.proto.openrtb.ext.ExtPrebid;
 import org.prebid.server.proto.openrtb.ext.request.riptide.ExtImpRiptide;
 import org.prebid.server.proto.openrtb.ext.response.BidType;
 import org.prebid.server.proto.openrtb.ext.response.ExtBidPrebidVideo;
@@ -36,22 +37,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * Riptide: OpenRTB 2.6 to the endpoint in the bidder's config (the parent's, or a white-label
- * alias's own), one request per publisher, {@code tagid} and {@code site/app/dooh.publisher.id}
- * taken from the imp params, an imp floor in another currency converted to USD, and bids typed by
- * {@code mtype} (the imp's media type when a bid has none), a video bid carrying its duration and
- * first category for pod dedup. Mirrors the Go adapter.
- * Riptide answers an uncoded no-bid as 204 and a coded one as 200 {@code {"id","nbr"}}; both are
- * an empty bid list.
- */
 public class RiptideBidder implements Bidder<BidRequest> {
 
+    private static final TypeReference<ExtPrebid<?, ExtImpRiptide>> EXT_TYPE_REFERENCE = new TypeReference<>() {
+    };
     private static final String OPENRTB_VERSION = "2.6";
     private static final String FLOOR_CURRENCY = "USD";
     private static final String DEFAULT_BID_CURRENCY = "USD";
@@ -66,11 +61,10 @@ public class RiptideBidder implements Bidder<BidRequest> {
     private final CurrencyConversionService currencyConversionService;
     private final JacksonMapper mapper;
 
-    public RiptideBidder(String endpointUrl, CurrencyConversionService currencyConversionService,
+    public RiptideBidder(String endpointUrl,
+                         CurrencyConversionService currencyConversionService,
                          JacksonMapper mapper) {
-        if (StringUtils.contains(endpointUrl, '{')) {
-            throw new IllegalArgumentException("Riptide endpoint must be a literal URL without macros: " + endpointUrl);
-        }
+
         this.endpointUrl = HttpUtil.validateUrl(Objects.requireNonNull(endpointUrl));
         this.currencyConversionService = Objects.requireNonNull(currencyConversionService);
         this.mapper = Objects.requireNonNull(mapper);
@@ -82,9 +76,9 @@ public class RiptideBidder implements Bidder<BidRequest> {
         final Map<String, List<Imp>> impsByPublisher = new TreeMap<>();
         for (Imp imp : bidRequest.getImp()) {
             try {
-                final ExtImpRiptide params = parseImpExt(imp);
-                final Imp modifiedImp = modifyImp(imp, params, bidRequest);
-                impsByPublisher.computeIfAbsent(params.getPublisherId(), key -> new ArrayList<>()).add(modifiedImp);
+                final ExtImpRiptide extImp = parseImpExt(imp);
+                final Imp modifiedImp = modifyImp(imp, extImp, bidRequest);
+                impsByPublisher.computeIfAbsent(extImp.getPublisherId(), _ -> new ArrayList<>()).add(modifiedImp);
             } catch (PreBidException e) {
                 errors.add(BidderError.badInput(e.getMessage()));
             }
@@ -93,73 +87,99 @@ public class RiptideBidder implements Bidder<BidRequest> {
         final List<HttpRequest<BidRequest>> requests = impsByPublisher.entrySet().stream()
                 .map(entry -> makeRequest(bidRequest, entry.getKey(), entry.getValue()))
                 .toList();
+
         return Result.of(requests, errors);
     }
 
     private ExtImpRiptide parseImpExt(Imp imp) {
-        final JsonNode bidder = imp.getExt() != null ? imp.getExt().get("bidder") : null;
-        if (bidder == null || !bidder.isObject()) {
-            throw new PreBidException("imp %s: bidder params: missing".formatted(imp.getId()));
-        }
-        final ExtImpRiptide params;
+        final ExtImpRiptide extImp;
         try {
-            params = mapper.mapper().treeToValue(bidder, ExtImpRiptide.class);
-        } catch (JsonProcessingException | IllegalArgumentException e) {
-            throw new PreBidException("imp %s: bidder params: %s".formatted(imp.getId(), e.getMessage()));
+            extImp = mapper.mapper().convertValue(imp.getExt(), EXT_TYPE_REFERENCE).getBidder();
+        } catch (IllegalArgumentException e) {
+            throw new PreBidException("Invalid ext. Imp.Id: " + imp.getId());
         }
-        if (StringUtils.isAnyEmpty(params.getPublisherId(), params.getPlacementId())) {
-            throw new PreBidException("imp %s: publisherId and placementId are required".formatted(imp.getId()));
+        if (StringUtils.isAnyEmpty(extImp.getPublisherId(), extImp.getPlacementId())) {
+            throw new PreBidException("publisherId and placementId are required. Imp.Id: " + imp.getId());
         }
-        return params;
+        return extImp;
     }
 
-    // Applies the imp's Riptide params (tagid, a floor when the imp has none), converts an imp floor
-    // in another currency to USD with the host's rates, and drops the Prebid-only ext members,
-    // keeping the rest (gpid, data).
-    private Imp modifyImp(Imp imp, ExtImpRiptide params, BidRequest bidRequest) {
-        final ObjectNode ext = imp.getExt().deepCopy();
-        ext.remove(PREBID_ONLY_IMP_EXT);
-        final BigDecimal paramFloor = params.getBidfloor();
-        final boolean applyFloor = paramFloor != null && paramFloor.signum() > 0
-                && (imp.getBidfloor() == null || imp.getBidfloor().signum() == 0);
-
-        BigDecimal floor = applyFloor ? paramFloor : imp.getBidfloor();
-        String floorCur = applyFloor ? FLOOR_CURRENCY : imp.getBidfloorcur();
-        if (floor != null && floor.signum() > 0 && StringUtils.isNotBlank(floorCur)
-                && !StringUtils.equalsIgnoreCase(floorCur, FLOOR_CURRENCY)) {
-            try {
-                floor = currencyConversionService.convertCurrency(floor, bidRequest, floorCur, FLOOR_CURRENCY);
-            } catch (PreBidException e) {
-                throw new PreBidException("imp %s: floor %s: %s".formatted(imp.getId(), floorCur, e.getMessage()));
-            }
-            floorCur = FLOOR_CURRENCY;
-        }
+    private Imp modifyImp(Imp imp, ExtImpRiptide extImp, BidRequest bidRequest) {
+        final Price bidFloorPrice = resolveBidFloor(imp, extImp, bidRequest);
 
         return imp.toBuilder()
-                .tagid(params.getPlacementId())
-                .bidfloor(floor)
-                .bidfloorcur(floorCur)
-                .ext(ext.isEmpty() ? null : ext)
+                .tagid(extImp.getPlacementId())
+                .bidfloor(bidFloorPrice.getValue())
+                .bidfloorcur(bidFloorPrice.getCurrency())
+                .ext(stripPrebidExt(imp))
                 .build();
     }
 
-    private HttpRequest<BidRequest> makeRequest(BidRequest bidRequest, String publisherId, List<Imp> imps) {
-        final BidRequest.BidRequestBuilder outgoing = bidRequest.toBuilder().imp(imps);
-        final App app = bidRequest.getApp();
-        final Dooh dooh = bidRequest.getDooh();
-        if (app != null) {
-            outgoing.app(app.toBuilder().publisher(withId(app.getPublisher(), publisherId)).build());
-        } else if (dooh != null) {
-            outgoing.dooh(dooh.toBuilder().publisher(withId(dooh.getPublisher(), publisherId)).build());
-        } else {
-            final Site site = bidRequest.getSite() != null ? bidRequest.getSite() : Site.builder().build();
-            outgoing.site(site.toBuilder().publisher(withId(site.getPublisher(), publisherId)).build());
-        }
-        return BidderUtil.defaultRequest(outgoing.build(), headers(), endpointUrl, mapper);
+    private static ObjectNode stripPrebidExt(Imp imp) {
+        final ObjectNode modifiedExt = imp.getExt().deepCopy();
+        modifiedExt.remove(PREBID_ONLY_IMP_EXT);
+        return modifiedExt.isEmpty() ? null : modifiedExt;
     }
 
-    private static Publisher withId(Publisher existing, String publisherId) {
-        return (existing != null ? existing.toBuilder() : Publisher.builder()).id(publisherId).build();
+    private Price resolveBidFloor(Imp imp, ExtImpRiptide extImp, BidRequest bidRequest) {
+        final BigDecimal bidFloor = imp.getBidfloor();
+        final BigDecimal extBidFloor = extImp.getBidfloor();
+
+        final Price initialBidFloorPrice = BidderUtil.isValidPrice(extBidFloor) && !BidderUtil.isValidPrice(bidFloor)
+                ? Price.of(FLOOR_CURRENCY, extBidFloor)
+                : Price.of(imp.getBidfloorcur(), bidFloor);
+
+        return BidderUtil.shouldConvertBidFloor(initialBidFloorPrice, FLOOR_CURRENCY)
+                ? convertBidFloor(initialBidFloorPrice, bidRequest)
+                : initialBidFloorPrice;
+    }
+
+    private Price convertBidFloor(Price bidFloorPrice, BidRequest bidRequest) {
+        final BigDecimal convertedPrice = currencyConversionService.convertCurrency(
+                bidFloorPrice.getValue(),
+                bidRequest,
+                bidFloorPrice.getCurrency(),
+                FLOOR_CURRENCY);
+
+        return Price.of(FLOOR_CURRENCY, convertedPrice);
+    }
+
+    private HttpRequest<BidRequest> makeRequest(BidRequest bidRequest, String publisherId, List<Imp> imps) {
+        final BidRequest modifiedRequest = modifyBidRequest(bidRequest, publisherId, imps);
+        return BidderUtil.defaultRequest(modifiedRequest, headers(), endpointUrl, mapper);
+    }
+
+    private static BidRequest modifyBidRequest(BidRequest bidRequest, String publisherId, List<Imp> imps) {
+        final Site site = bidRequest.getSite();
+        final App app = bidRequest.getApp();
+        final Dooh dooh = bidRequest.getDooh();
+
+        return bidRequest.toBuilder()
+                .imp(imps)
+                .site(site != null ? modifySite(site, publisherId) : null)
+                .app(app != null ? modifyApp(app, publisherId) : null)
+                .dooh(dooh != null ? modifyDooh(dooh, publisherId) : null)
+                .build();
+    }
+
+    private static Site modifySite(Site site, String publisherId) {
+        return site.toBuilder().publisher(modifyPublisher(site.getPublisher(), publisherId)).build();
+    }
+
+    private static App modifyApp(App app, String publisherId) {
+        return app.toBuilder().publisher(modifyPublisher(app.getPublisher(), publisherId)).build();
+    }
+
+    private static Dooh modifyDooh(Dooh dooh, String publisherId) {
+        return dooh.toBuilder().publisher(modifyPublisher(dooh.getPublisher(), publisherId)).build();
+    }
+
+    private static Publisher modifyPublisher(Publisher publisher, String publisherId) {
+        return Optional.ofNullable(publisher)
+                .map(Publisher::toBuilder)
+                .orElseGet(Publisher::builder)
+                .id(publisherId)
+                .build();
     }
 
     private static MultiMap headers() {
@@ -168,73 +188,81 @@ public class RiptideBidder implements Bidder<BidRequest> {
 
     @Override
     public Result<List<BidderBid>> makeBids(BidderCall<BidRequest> httpCall, BidRequest bidRequest) {
-        final BidResponse bidResponse;
         try {
-            bidResponse = mapper.decodeValue(httpCall.getResponse().getBody(), BidResponse.class);
+            final BidResponse bidResponse = mapper.decodeValue(httpCall.getResponse().getBody(), BidResponse.class);
+            return extractBids(bidResponse, httpCall.getRequest().getPayload());
         } catch (DecodeException e) {
-            return Result.withError(BidderError.badServerResponse("bad server response: " + e.getMessage()));
+            return Result.withError(BidderError.badServerResponse(e.getMessage()));
         }
-        if (bidResponse == null || bidResponse.getNbr() != null || CollectionUtils.isEmpty(bidResponse.getSeatbid())) {
+    }
+
+    private static Result<List<BidderBid>> extractBids(BidResponse bidResponse, BidRequest bidRequest) {
+        if (bidResponse.getNbr() != null || CollectionUtils.isEmpty(bidResponse.getSeatbid())) {
             return Result.empty();
         }
 
         final Map<String, Imp> imps = bidRequest.getImp().stream()
                 .collect(Collectors.toMap(Imp::getId, Function.identity(), (first, second) -> first));
         final String currency = StringUtils.defaultIfBlank(bidResponse.getCur(), DEFAULT_BID_CURRENCY);
-        final List<BidderBid> bids = new ArrayList<>();
+
         final List<BidderError> errors = new ArrayList<>();
-        bidResponse.getSeatbid().stream()
-                .filter(Objects::nonNull)
-                .map(SeatBid::getBid)
-                .filter(Objects::nonNull)
-                .flatMap(List::stream)
-                .filter(Objects::nonNull)
-                .forEach(bid -> {
-                    try {
-                        bids.add(toBidderBid(bid, bidType(bid, imps.get(bid.getImpid())), currency));
-                    } catch (PreBidException e) {
-                        errors.add(BidderError.badServerResponse(e.getMessage()));
-                    }
-                });
-        return Result.of(bids, errors);
+        final List<BidderBid> bidderBids = new ArrayList<>();
+        for (SeatBid seatBid : bidResponse.getSeatbid()) {
+            if (seatBid == null || CollectionUtils.isEmpty(seatBid.getBid())) {
+                continue;
+            }
+
+            for (Bid bid : seatBid.getBid()) {
+                try {
+                    bidderBids.add(makeBidderBid(bid, getBidType(bid, imps.get(bid.getImpid())), currency));
+                } catch (PreBidException e) {
+                    errors.add(BidderError.badServerResponse(e.getMessage()));
+                }
+            }
+        }
+
+        return Result.of(bidderBids, errors);
     }
 
-    private static BidderBid toBidderBid(Bid bid, BidType type, String currency) {
+    private static BidderBid makeBidderBid(Bid bid, BidType bidType, String currency) {
+        final ExtBidPrebidVideo videoInfo = bidType == BidType.video
+                ? ExtBidPrebidVideo.of(
+                        Objects.requireNonNullElse(bid.getDur(), 0),
+                        CollectionUtils.isNotEmpty(bid.getCat()) ? bid.getCat().getFirst() : null)
+                : null;
+
         return BidderBid.builder()
                 .bid(bid)
-                .type(type)
+                .type(bidType)
                 .bidCurrency(currency)
-                .videoInfo(type == BidType.video
-                        ? ExtBidPrebidVideo.of(Objects.requireNonNullElse(bid.getDur(), 0),
-                                CollectionUtils.isNotEmpty(bid.getCat()) ? bid.getCat().getFirst() : null)
-                        : null)
+                .videoInfo(videoInfo)
                 .build();
     }
 
-    // Types a bid by its mtype, or, for a bid without one, by the single media type its imp asks for.
-    private static BidType bidType(Bid bid, Imp imp) {
+    private static BidType getBidType(Bid bid, Imp imp) {
         if (imp == null) {
-            throw new PreBidException("bid %s answers unknown imp %s".formatted(bid.getId(), bid.getImpid()));
+            throw new PreBidException("Bid %s is for imp %s, which is not in this request"
+                    .formatted(bid.getId(), bid.getImpid()));
         }
-        final Integer mtype = bid.getMtype();
-        if (mtype != null && mtype != 0) {
-            final BidType type = MTYPE_BID_TYPE.get(mtype);
-            if (type == null) {
-                throw new PreBidException("bid %s has unknown mtype %d".formatted(bid.getId(), mtype));
-            }
-            return type;
+
+        final Integer mType = bid.getMtype();
+        if (mType != null && mType != 0) {
+            return Optional.ofNullable(MTYPE_BID_TYPE.get(mType))
+                    .orElseThrow(() -> new PreBidException("Unrecognized bid type for impression %s"
+                            .formatted(bid.getImpid())));
         }
-        final List<BidType> present = Stream.of(
+
+        final List<BidType> impTypes = Stream.of(
                         imp.getBanner() != null ? BidType.banner : null,
                         imp.getVideo() != null ? BidType.video : null,
                         imp.getAudio() != null ? BidType.audio : null,
                         imp.getXNative() != null ? BidType.xNative : null)
                 .filter(Objects::nonNull)
                 .toList();
-        if (present.size() != 1) {
-            throw new PreBidException("bid %s has no mtype and imp %s is not single-format"
+        if (impTypes.size() != 1) {
+            throw new PreBidException("Bid %s has no mtype and imp %s is not single-format"
                     .formatted(bid.getId(), bid.getImpid()));
         }
-        return present.getFirst();
+        return impTypes.getFirst();
     }
 }

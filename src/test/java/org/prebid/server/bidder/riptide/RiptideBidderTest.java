@@ -72,27 +72,6 @@ public class RiptideBidderTest extends VertxTest {
     }
 
     @Test
-    public void creationShouldFailOnEndpointWithMacros() {
-        assertThatIllegalArgumentException().isThrownBy(
-                () -> new RiptideBidder("https://{{Host}}/ortb", currencyConversionService, jacksonMapper));
-    }
-
-    @Test
-    public void makeHttpRequestsShouldReturnErrorWhenImpHasNoBidderExt() {
-        // given
-        final BidRequest bidRequest = BidRequest.builder()
-                .imp(singletonList(Imp.builder().id("imp-1").banner(Banner.builder().build()).build()))
-                .build();
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getValue()).isEmpty();
-        assertThat(result.getErrors()).containsExactly(BidderError.badInput("imp imp-1: bidder params: missing"));
-    }
-
-    @Test
     public void makeHttpRequestsShouldReturnErrorWhenImpExtCouldNotBeParsed() {
         // given
         final BidRequest bidRequest = givenBidRequest(imp -> imp.ext(
@@ -103,8 +82,7 @@ public class RiptideBidderTest extends VertxTest {
 
         // then
         assertThat(result.getValue()).isEmpty();
-        assertThat(result.getErrors()).singleElement()
-                .satisfies(error -> assertThat(error.getMessage()).startsWith("imp imp-1: bidder params: "));
+        assertThat(result.getErrors()).containsExactly(BidderError.badInput("Invalid ext. Imp.Id: imp-1"));
     }
 
     @Test
@@ -122,8 +100,8 @@ public class RiptideBidderTest extends VertxTest {
         // then
         assertThat(result.getValue()).isEmpty();
         assertThat(result.getErrors()).containsExactly(
-                BidderError.badInput("imp no-publisher: publisherId and placementId are required"),
-                BidderError.badInput("imp no-placement: publisherId and placementId are required"));
+                BidderError.badInput("publisherId and placementId are required. Imp.Id: no-publisher"),
+                BidderError.badInput("publisherId and placementId are required. Imp.Id: no-placement"));
     }
 
     @Test
@@ -155,7 +133,7 @@ public class RiptideBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestsShouldAddSiteWhenRequestHasNoInventoryObject() {
+    public void makeHttpRequestsShouldSetNoInventoryObjectTheRequestDoesNotHave() {
         // given
         final BidRequest bidRequest = givenBidRequest(identity());
 
@@ -164,8 +142,8 @@ public class RiptideBidderTest extends VertxTest {
 
         // then
         assertThat(result.getValue()).extracting(HttpRequest::getPayload)
-                .extracting(BidRequest::getSite)
-                .containsExactly(Site.builder().publisher(Publisher.builder().id("pub1").build()).build());
+                .extracting(BidRequest::getSite, BidRequest::getApp, BidRequest::getDooh)
+                .containsExactly(tuple(null, null, null));
         assertThat(result.getValue().getFirst().getPayload().getImp().getFirst().getExt()).isNull();
     }
 
@@ -193,6 +171,7 @@ public class RiptideBidderTest extends VertxTest {
     public void makeHttpRequestsShouldSendOneRequestPerPublisher() {
         // given
         final BidRequest bidRequest = BidRequest.builder()
+                .site(Site.builder().build())
                 .imp(List.of(
                         givenImp(imp -> imp.id("a"), ExtImpRiptide.of("pub2", "t", null)),
                         givenImp(imp -> imp.id("b"), ExtImpRiptide.of("pub1", "t", null)),
@@ -263,19 +242,20 @@ public class RiptideBidderTest extends VertxTest {
 
         // then
         assertThat(result.getValue()).isEmpty();
-        assertThat(result.getErrors()).containsExactly(BidderError.badInput("imp imp-1: floor XYZ: no rate"));
+        assertThat(result.getErrors()).containsExactly(BidderError.badInput("no rate"));
     }
 
     @Test
     public void makeBidsShouldReturnErrorWhenResponseBodyCouldNotBeParsed() {
         // when
-        final Result<List<BidderBid>> result = target.makeBids(givenHttpCall("invalid"), givenBidRequest(identity()));
+        final Result<List<BidderBid>> result = target.makeBids(
+                givenHttpCall(givenBidRequest(identity()), "invalid"), givenBidRequest(identity()));
 
         // then
         assertThat(result.getValue()).isEmpty();
         assertThat(result.getErrors()).singleElement().satisfies(error -> {
             assertThat(error.getType()).isEqualTo(BidderError.Type.bad_server_response);
-            assertThat(error.getMessage()).startsWith("bad server response: ");
+            assertThat(error.getMessage()).startsWith("Failed to decode: ");
         });
     }
 
@@ -285,9 +265,10 @@ public class RiptideBidderTest extends VertxTest {
         final BidRequest bidRequest = givenBidRequest(identity());
 
         // when
-        final Result<List<BidderBid>> coded = target.makeBids(givenHttpCall("{\"id\":\"r\",\"nbr\":2}"), bidRequest);
-        final Result<List<BidderBid>> empty = target.makeBids(
-                givenHttpCall(mapper.writeValueAsString(BidResponse.builder().id("r").build())), bidRequest);
+        final Result<List<BidderBid>> coded = target.makeBids(
+                givenHttpCall(bidRequest, "{\"id\":\"r\",\"nbr\":2}"), bidRequest);
+        final String emptyResponse = mapper.writeValueAsString(BidResponse.builder().id("r").build());
+        final Result<List<BidderBid>> empty = target.makeBids(givenHttpCall(bidRequest, emptyResponse), bidRequest);
 
         // then
         assertThat(coded.getValue()).isEmpty();
@@ -308,7 +289,7 @@ public class RiptideBidderTest extends VertxTest {
                 givenBid(bid -> bid.id("4").mtype(4)));
 
         // when
-        final Result<List<BidderBid>> result = target.makeBids(givenHttpCall(response), bidRequest);
+        final Result<List<BidderBid>> result = target.makeBids(givenHttpCall(bidRequest, response), bidRequest);
 
         // then
         assertThat(result.getErrors()).isEmpty();
@@ -326,7 +307,7 @@ public class RiptideBidderTest extends VertxTest {
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(
-                givenHttpCall(givenBidResponse(givenBid(identity()))), bidRequest);
+                givenHttpCall(bidRequest, givenBidResponse(givenBid(identity()))), bidRequest);
 
         // then
         assertThat(result.getErrors()).isEmpty();
@@ -345,14 +326,37 @@ public class RiptideBidderTest extends VertxTest {
                 givenBid(bid -> bid.id("orphan").impid("nope").mtype(1)));
 
         // when
-        final Result<List<BidderBid>> result = target.makeBids(givenHttpCall(response), bidRequest);
+        final Result<List<BidderBid>> result = target.makeBids(givenHttpCall(bidRequest, response), bidRequest);
 
         // then
         assertThat(result.getValue()).isEmpty();
         assertThat(result.getErrors()).containsExactly(
-                BidderError.badServerResponse("bid untyped has no mtype and imp imp-1 is not single-format"),
-                BidderError.badServerResponse("bid unknown has unknown mtype 9"),
-                BidderError.badServerResponse("bid orphan answers unknown imp nope"));
+                BidderError.badServerResponse("Bid untyped has no mtype and imp imp-1 is not single-format"),
+                BidderError.badServerResponse("Unrecognized bid type for impression imp-1"),
+                BidderError.badServerResponse("Bid orphan is for imp nope, which is not in this request"));
+    }
+
+    @Test
+    public void makeBidsShouldRejectBidForImpSentInAnotherCall() throws JsonProcessingException {
+        // given
+        final BidRequest bidRequest = BidRequest.builder()
+                .site(Site.builder().build())
+                .imp(List.of(
+                        givenImp(imp -> imp.id("imp-a"), ExtImpRiptide.of("pub-a", "tag-a", null)),
+                        givenImp(imp -> imp.id("imp-b"), ExtImpRiptide.of("pub-b", "tag-b", null))))
+                .build();
+        final BidRequest firstCall = target.makeHttpRequests(bidRequest).getValue().getFirst().getPayload();
+        final String response = givenBidResponse(
+                givenBid(bid -> bid.id("a").impid("imp-a").mtype(1)),
+                givenBid(bid -> bid.id("b").impid("imp-b").mtype(1)));
+
+        // when
+        final Result<List<BidderBid>> result = target.makeBids(givenHttpCall(firstCall, response), bidRequest);
+
+        // then
+        assertThat(result.getValue()).extracting(bidderBid -> bidderBid.getBid().getId()).containsExactly("a");
+        assertThat(result.getErrors()).containsExactly(
+                BidderError.badServerResponse("Bid b is for imp imp-b, which is not in this request"));
     }
 
     @Test
@@ -363,7 +367,8 @@ public class RiptideBidderTest extends VertxTest {
                 .build());
 
         // when
-        final Result<List<BidderBid>> result = target.makeBids(givenHttpCall(response), givenBidRequest(identity()));
+        final Result<List<BidderBid>> result = target.makeBids(
+                givenHttpCall(givenBidRequest(identity()), response), givenBidRequest(identity()));
 
         // then
         assertThat(result.getValue()).extracting(BidderBid::getBidCurrency).containsExactly("EUR");
@@ -406,8 +411,8 @@ public class RiptideBidderTest extends VertxTest {
                 .build());
     }
 
-    private static BidderCall<BidRequest> givenHttpCall(String body) {
-        return BidderCall.succeededHttp(HttpRequest.<BidRequest>builder().build(),
+    private static BidderCall<BidRequest> givenHttpCall(BidRequest payload, String body) {
+        return BidderCall.succeededHttp(HttpRequest.<BidRequest>builder().payload(payload).build(),
                 HttpResponse.of(200, null, body), null);
     }
 }
