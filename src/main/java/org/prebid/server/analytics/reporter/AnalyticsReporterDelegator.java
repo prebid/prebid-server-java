@@ -265,9 +265,9 @@ public class AnalyticsReporterDelegator {
         }
 
         final AuctionContext auctionContext = switch (event) {
-            case AuctionEvent auctionEvent -> auctionEvent.getAuctionContext();
-            case AmpEvent ampEvent -> ampEvent.getAuctionContext();
-            case VideoEvent videoEvent -> videoEvent.getAuctionContext();
+            case AuctionEvent auction -> auction.getAuctionContext();
+            case AmpEvent amp -> amp.getAuctionContext();
+            case VideoEvent video -> video.getAuctionContext();
             default -> null;
         };
         if (auctionContext == null) {
@@ -276,9 +276,9 @@ public class AnalyticsReporterDelegator {
 
         final AuctionContext updatedAuctionContext = updateAuctionContextAdapter(auctionContext, adapter);
         return switch (event) {
-            case AuctionEvent auctionEvent -> (T) auctionEvent.toBuilder().auctionContext(auctionContext).build();
-            case AmpEvent ampEvent -> (T) ampEvent.toBuilder().auctionContext(updatedAuctionContext).build();
-            case VideoEvent videoEvent -> (T) videoEvent.toBuilder().auctionContext(updatedAuctionContext).build();
+            case AuctionEvent auction -> (T) auction.toBuilder().auctionContext(updatedAuctionContext).build();
+            case AmpEvent amp -> (T) amp.toBuilder().auctionContext(updatedAuctionContext).build();
+            case VideoEvent video -> (T) video.toBuilder().auctionContext(updatedAuctionContext).build();
             default -> event;
         };
     }
