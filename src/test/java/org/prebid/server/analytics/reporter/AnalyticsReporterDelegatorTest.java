@@ -27,6 +27,7 @@ import org.prebid.server.analytics.AnalyticsReporter;
 import org.prebid.server.analytics.model.AmpEvent;
 import org.prebid.server.analytics.model.AuctionEvent;
 import org.prebid.server.analytics.model.NotificationEvent;
+import org.prebid.server.analytics.model.VideoEvent;
 import org.prebid.server.auction.model.AuctionContext;
 import org.prebid.server.auction.privacy.enforcement.TcfEnforcement;
 import org.prebid.server.auction.privacy.enforcement.mask.UserFpdActivityMask;
@@ -336,6 +337,27 @@ public class AnalyticsReporterDelegatorTest extends VertxTest {
     }
 
     @Test
+    public void shouldNotPassVideoEventToDisallowedDelegates() {
+        // given
+        given(activityInfrastructure.isAllowed(
+                eq(Activity.REPORT_ANALYTICS),
+                argThat(argument -> argument.componentType().equals(ComponentType.ANALYTICS))))
+                .willReturn(false);
+
+        final VideoEvent videoEvent = VideoEvent.builder()
+                .auctionContext(AuctionContext.builder()
+                        .activityInfrastructure(activityInfrastructure)
+                        .build())
+                .build();
+
+        // when
+        target.processEvent(videoEvent, TcfContext.empty());
+
+        // then
+        verify(vertx, never()).runOnContext(any());
+    }
+
+    @Test
     public void shouldNotPassNotificationEventToDisallowedDelegates() {
         // given
         given(activityInfrastructure.isAllowed(
@@ -355,7 +377,7 @@ public class AnalyticsReporterDelegatorTest extends VertxTest {
     }
 
     @Test
-    public void shouldUpdateAuctionEventToConsideringActivitiesRestrictions() {
+    public void shouldUpdateAuctionEventConsideringActivitiesRestrictions() {
         // given
         given(activityInfrastructure.isAllowed(eq(Activity.REPORT_ANALYTICS), any())).willReturn(true);
         given(activityInfrastructure.isAllowed(eq(Activity.TRANSMIT_UFPD), any())).willReturn(false);
@@ -387,6 +409,96 @@ public class AnalyticsReporterDelegatorTest extends VertxTest {
         verify(secondReporter).processEvent(auctionEventCaptor.capture());
         assertThat(auctionEventCaptor.getValue())
                 .extracting(AuctionEvent::getAuctionContext)
+                .extracting(AuctionContext::getBidRequest)
+                .satisfies(bidRequest -> {
+                    assertThat(bidRequest.getUser())
+                            .extracting(User::getId)
+                            .isEqualTo("masked");
+
+                    assertThat(bidRequest.getDevice())
+                            .extracting(Device::getModel)
+                            .isEqualTo("masked");
+                });
+    }
+
+    @Test
+    public void shouldUpdateAmpEventConsideringActivitiesRestrictions() {
+        // given
+        given(activityInfrastructure.isAllowed(eq(Activity.REPORT_ANALYTICS), any())).willReturn(true);
+        given(activityInfrastructure.isAllowed(eq(Activity.TRANSMIT_UFPD), any())).willReturn(false);
+        given(activityInfrastructure.isAllowed(eq(Activity.TRANSMIT_EIDS), any())).willReturn(false);
+        given(activityInfrastructure.isAllowed(eq(Activity.TRANSMIT_GEO), any())).willReturn(false);
+
+        given(userFpdActivityMask.maskUser(any(), eq(true), eq(true)))
+                .willReturn(User.builder().id("masked").build());
+        given(userFpdActivityMask.maskDevice(any(), eq(true), eq(true)))
+                .willReturn(Device.builder().model("masked").build());
+
+        final AmpEvent ampEvent = AmpEvent.builder()
+                .auctionContext(AuctionContext.builder()
+                        .bidRequest(BidRequest.builder()
+                                .user(User.builder().id("original").build())
+                                .device(Device.builder().model("original").build())
+                                .build())
+                        .activityInfrastructure(activityInfrastructure)
+                        .build())
+                .build();
+
+        // when
+        target.processEvent(ampEvent, TcfContext.empty());
+
+        // then
+        verify(vertx, times(2)).runOnContext(any());
+
+        final ArgumentCaptor<AmpEvent> ampEventCaptor = ArgumentCaptor.forClass(AmpEvent.class);
+        verify(secondReporter).processEvent(ampEventCaptor.capture());
+        assertThat(ampEventCaptor.getValue())
+                .extracting(AmpEvent::getAuctionContext)
+                .extracting(AuctionContext::getBidRequest)
+                .satisfies(bidRequest -> {
+                    assertThat(bidRequest.getUser())
+                            .extracting(User::getId)
+                            .isEqualTo("masked");
+
+                    assertThat(bidRequest.getDevice())
+                            .extracting(Device::getModel)
+                            .isEqualTo("masked");
+                });
+    }
+
+    @Test
+    public void shouldUpdateVideoEventConsideringActivitiesRestrictions() {
+        // given
+        given(activityInfrastructure.isAllowed(eq(Activity.REPORT_ANALYTICS), any())).willReturn(true);
+        given(activityInfrastructure.isAllowed(eq(Activity.TRANSMIT_UFPD), any())).willReturn(false);
+        given(activityInfrastructure.isAllowed(eq(Activity.TRANSMIT_EIDS), any())).willReturn(false);
+        given(activityInfrastructure.isAllowed(eq(Activity.TRANSMIT_GEO), any())).willReturn(false);
+
+        given(userFpdActivityMask.maskUser(any(), eq(true), eq(true)))
+                .willReturn(User.builder().id("masked").build());
+        given(userFpdActivityMask.maskDevice(any(), eq(true), eq(true)))
+                .willReturn(Device.builder().model("masked").build());
+
+        final VideoEvent videoEvent = VideoEvent.builder()
+                .auctionContext(AuctionContext.builder()
+                        .bidRequest(BidRequest.builder()
+                                .user(User.builder().id("original").build())
+                                .device(Device.builder().model("original").build())
+                                .build())
+                        .activityInfrastructure(activityInfrastructure)
+                        .build())
+                .build();
+
+        // when
+        target.processEvent(videoEvent, TcfContext.empty());
+
+        // then
+        verify(vertx, times(2)).runOnContext(any());
+
+        final ArgumentCaptor<VideoEvent> videoEventCaptor = ArgumentCaptor.forClass(VideoEvent.class);
+        verify(secondReporter).processEvent(videoEventCaptor.capture());
+        assertThat(videoEventCaptor.getValue())
+                .extracting(VideoEvent::getAuctionContext)
                 .extracting(AuctionContext::getBidRequest)
                 .satisfies(bidRequest -> {
                     assertThat(bidRequest.getUser())

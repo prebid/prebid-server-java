@@ -212,8 +212,13 @@ public class AnalyticsReporterDelegator {
                 if (isNotAllowedAdapterByGlobalOrAccountAnalyticsConfig(adapter, videoEvent.getAuctionContext())) {
                     return false;
                 }
-                activityInfrastructure = null;
-                activityInvocationPayload = null;
+                final AuctionContext auctionContext = videoEvent.getAuctionContext();
+                activityInfrastructure = auctionContext != null ? auctionContext.getActivityInfrastructure() : null;
+                activityInvocationPayload = auctionContext != null
+                        ? BidRequestActivityInvocationPayload.of(
+                        activityInvocationPayload(adapter),
+                        auctionContext.getBidRequest())
+                        : null;
             }
             case null, default -> {
                 activityInfrastructure = null;
@@ -255,15 +260,27 @@ public class AnalyticsReporterDelegator {
     }
 
     private <T> T updateEvent(T event, String adapter) {
-        if (!ADAPTERS_PERMITTED_FOR_FULL_DATA.contains(adapter) && event instanceof AuctionEvent auctionEvent) {
-            final AuctionContext updatedAuctionContext =
-                    updateAuctionContextAdapter(auctionEvent.getAuctionContext(), adapter);
-            return updatedAuctionContext != null
-                    ? (T) auctionEvent.toBuilder().auctionContext(updatedAuctionContext).build()
-                    : event;
+        if (ADAPTERS_PERMITTED_FOR_FULL_DATA.contains(adapter)) {
+            return event;
         }
 
-        return event;
+        final AuctionContext auctionContext = switch (event) {
+            case AuctionEvent auctionEvent -> auctionEvent.getAuctionContext();
+            case AmpEvent ampEvent -> ampEvent.getAuctionContext();
+            case VideoEvent videoEvent -> videoEvent.getAuctionContext();
+            default -> null;
+        };
+        if (auctionContext == null) {
+            return event;
+        }
+
+        final AuctionContext updatedAuctionContext = updateAuctionContextAdapter(auctionContext, adapter);
+        return switch (event) {
+            case AuctionEvent auctionEvent -> (T) auctionEvent.toBuilder().auctionContext(auctionContext).build();
+            case AmpEvent ampEvent -> (T) ampEvent.toBuilder().auctionContext(updatedAuctionContext).build();
+            case VideoEvent videoEvent -> (T) videoEvent.toBuilder().auctionContext(updatedAuctionContext).build();
+            default -> event;
+        };
     }
 
     private AuctionContext updateAuctionContextAdapter(AuctionContext context, String adapter) {
@@ -277,8 +294,8 @@ public class AnalyticsReporterDelegator {
 
         return updatedBidRequest != null
                 ? context.toBuilder()
-                  .bidRequest(updatedBidRequest)
-                  .build()
+                .bidRequest(updatedBidRequest)
+                .build()
                 : null;
     }
 
@@ -305,10 +322,10 @@ public class AnalyticsReporterDelegator {
 
         return resolvedUser != null || resolvedDevice != null || updatedExtRequest != null
                 ? bidRequest.toBuilder()
-                  .user(resolvedUser != null ? resolvedUser : user)
-                  .device(resolvedDevice != null ? resolvedDevice : device)
-                  .ext(updatedExtRequest != null ? updatedExtRequest : requestExt)
-                  .build()
+                .user(resolvedUser != null ? resolvedUser : user)
+                .device(resolvedDevice != null ? resolvedDevice : device)
+                .ext(updatedExtRequest != null ? updatedExtRequest : requestExt)
+                .build()
                 : null;
     }
 
