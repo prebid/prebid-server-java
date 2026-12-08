@@ -270,11 +270,14 @@ public class AnalyticsReporterDelegator {
             case VideoEvent video -> video.getAuctionContext();
             default -> null;
         };
-        if (auctionContext == null) {
+
+        final AuctionContext updatedAuctionContext = auctionContext != null
+                ? updateAuctionContextAdapter(auctionContext, adapter)
+                : null;
+        if (updatedAuctionContext == null) {
             return event;
         }
 
-        final AuctionContext updatedAuctionContext = updateAuctionContextAdapter(auctionContext, adapter);
         return switch (event) {
             case AuctionEvent auction -> (T) auction.toBuilder().auctionContext(updatedAuctionContext).build();
             case AmpEvent amp -> (T) amp.toBuilder().auctionContext(updatedAuctionContext).build();
