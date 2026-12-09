@@ -53,6 +53,7 @@ import static org.prebid.server.proto.openrtb.ext.response.BidType.video;
 public class SeedtagBidderTest extends VertxTest {
 
     public static final String ENDPOINT_URL = "https://test.endpoint.com";
+    private static final String TIMEOUT_NOTIFICATION_URL = "https://s.seedtag.com/se/hb/timeout";
 
     @Mock
     private CurrencyConversionService currencyConversionService;
@@ -61,13 +62,25 @@ public class SeedtagBidderTest extends VertxTest {
 
     @BeforeEach
     public void setUp() {
-        target = new SeedtagBidder(ENDPOINT_URL, currencyConversionService, jacksonMapper);
+        target = new SeedtagBidder(
+                ENDPOINT_URL, TIMEOUT_NOTIFICATION_URL, currencyConversionService, jacksonMapper);
     }
 
     @Test
     public void creationShouldFailOnInvalidEndpointUrl() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new SeedtagBidder(
+                        "invalid_url",
+                        TIMEOUT_NOTIFICATION_URL,
+                        currencyConversionService,
+                        jacksonMapper));
+    }
+
+    @Test
+    public void creationShouldFailOnInvalidTimeoutNotificationUrl() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new SeedtagBidder(
+                        ENDPOINT_URL,
                         "invalid_url",
                         currencyConversionService,
                         jacksonMapper));
@@ -385,7 +398,7 @@ public class SeedtagBidderTest extends VertxTest {
 
     @Test
     public void makeTimeoutNotificationShouldOmitTidWhenSourceTidIsMissing() {
-        // given: imp.ext.tid is not the auction tid and must not be sent
+        // given
         final ObjectNode ext = mapper.createObjectNode();
         ext.put("tid", "only-imp-tid");
         ext.set("bidder", mapper.valueToTree(ExtImpSeedtag.of(null, "pub-1", "ronId")));
@@ -411,6 +424,7 @@ public class SeedtagBidderTest extends VertxTest {
     public void makeTimeoutNotificationShouldUseTheFirstPublisherIdAndAdUnitId() {
         // given
         final BidRequest bidRequest = BidRequest.builder()
+                .tmax(500L)
                 .source(Source.builder().tid("auction-tid").build())
                 .app(App.builder().bundle("com.example.app").build())
                 .imp(asList(
@@ -427,13 +441,15 @@ public class SeedtagBidderTest extends VertxTest {
                 "publisherToken", "first-pub",
                 "adUnitId", "first-unit",
                 "bundle", "com.example.app",
-                "tid", "auction-tid"));
+                "tid", "auction-tid",
+                "timeout", "500"));
     }
 
     @Test
     public void makeTimeoutNotificationShouldForwardAdUnitId() {
         // given
         final BidRequest bidRequest = BidRequest.builder()
+                .tmax(500L)
                 .site(Site.builder().domain("example.com").build())
                 .imp(singletonList(givenImp(ExtImpSeedtag.of("unit-9", "pub-1", null))))
                 .build();
@@ -446,13 +462,15 @@ public class SeedtagBidderTest extends VertxTest {
                 "source", "PrebidServer",
                 "publisherToken", "pub-1",
                 "domain", "example.com",
-                "adUnitId", "unit-9"));
+                "adUnitId", "unit-9",
+                "timeout", "500"));
     }
 
     @Test
     public void makeTimeoutNotificationShouldNotifyWhenPublisherIdIsMissing() {
         // given
         final BidRequest bidRequest = BidRequest.builder()
+                .tmax(500L)
                 .app(App.builder().bundle("com.example.app").build())
                 .imp(singletonList(givenImp(ExtImpSeedtag.of("unit-9", null, null))))
                 .build();
@@ -464,7 +482,8 @@ public class SeedtagBidderTest extends VertxTest {
         assertTimeoutNotification(notification, Map.of(
                 "source", "PrebidServer",
                 "bundle", "com.example.app",
-                "adUnitId", "unit-9"));
+                "adUnitId", "unit-9",
+                "timeout", "500"));
     }
 
     @Test

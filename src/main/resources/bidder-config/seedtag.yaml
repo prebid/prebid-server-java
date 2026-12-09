@@ -1,6 +1,7 @@
 adapters:
   seedtag:
     endpoint: "https://s.seedtag.com/c/openrtb?partner=prebidserver"
+    timeout-notification-url: "https://s.seedtag.com/se/hb/timeout"
     endpoint-compression: gzip
     meta-info:
       maintainer-email: prebid@seedtag.com
