@@ -55,8 +55,8 @@ class GeneralGetInterfaceImpSpec extends BaseSpec {
         impMediaType << [MediaType.BANNER, MediaType.VIDEO, MediaType.AUDIO]
     }
 
-    def "PBS should remove invalid mimes from general get request when it's specified"() {
-        given: "Default General get request"
+    def "PBS shouldn't remove invalid mimes from general get request when valid ones are also included"() {
+    given: "Default General get request"
         def validMimes = PBSUtils.randomString
         def generalGetRequest = GeneralGetRequest.default.tap {
             it.mimes = (invalidMimes + validMimes)
@@ -83,7 +83,7 @@ class GeneralGetInterfaceImpSpec extends BaseSpec {
         and: "Bidder request should contain only valid mimes from param"
         def bidderRequest = bidder.getBidderRequest(request.id)
         assert bidderRequest.imp.size() == 1
-        assert bidderRequest.imp.first.singleMediaTypeData.mimes == [validMimes]
+        assert bidderRequest.imp.first.singleMediaTypeData.mimes == generalGetRequest.mimes
 
         where:
         invalidMimes << [[''], [PBSUtils.randomNumber.toString()]]

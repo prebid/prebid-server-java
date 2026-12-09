@@ -14,7 +14,6 @@ import org.prebid.server.functional.model.request.get.GeneralGetRequest
 import org.prebid.server.functional.model.response.auction.SeatBid
 import org.prebid.server.functional.service.PrebidServerException
 import org.prebid.server.functional.util.PBSUtils
-import spock.lang.PendingFeature
 
 import static io.netty.handler.codec.http.HttpResponseStatus.BAD_REQUEST
 import static org.prebid.server.functional.model.request.auction.DebugCondition.DISABLED
@@ -169,11 +168,10 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         assert PBSUtils.isApproximatelyEqual(bidder.getBidderRequest(request.id).tmax.toInteger(), generalGetRequest.timeoutMax)
     }
 
-    @PendingFeature
-    def "PBS shouldn't apply tmax from general get request when it's specified lower than 100"() {
+    def "PBS shouldn't apply tmax from general get request when it's set to 0"() {
         given: "Default General get request"
         def generalGetRequest = GeneralGetRequest.default.tap {
-            it.timeoutMax = PBSUtils.getRandomNumber(0, 100)
+            it.timeoutMax = 0
         }
 
         and: "Default stored request"
@@ -186,14 +184,12 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         when: "PBS processes general get request"
         def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
 
-        then: "Response should contain warnings"
-        assert response.ext?.warnings[PREBID]*.message == ["replace"] //TODO replace
-
-        and: "Response should not contain errors and warnings"
+        then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
+        assert !response.ext?.warnings
 
-        and: "Bidder request should contain tmax from param"
-        assert bidder.getBidderRequest(request.id).tmax != generalGetRequest.timeoutMax
+        and: "Bidder request should contain tmax from stored request"
+        assert PBSUtils.isApproximatelyEqual(bidder.getBidderRequest(request.id).tmax.toInteger(), request.tmax.toInteger())
     }
 
     def "PBS should use tmax from stored request when timeoutMax from general get request is negative"() {
