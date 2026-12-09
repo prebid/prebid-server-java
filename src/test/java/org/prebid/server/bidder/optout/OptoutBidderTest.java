@@ -10,6 +10,7 @@ import com.iab.openrtb.request.Imp;
 import com.iab.openrtb.request.Regs;
 import com.iab.openrtb.request.Site;
 import com.iab.openrtb.request.User;
+import com.iab.openrtb.request.Video;
 import com.iab.openrtb.response.Bid;
 import com.iabtcf.encoder.TCStringEncoder;
 import lombok.SneakyThrows;
@@ -30,11 +31,13 @@ import org.prebid.server.bidder.optout.model.OptoutResponse;
 import org.prebid.server.bidder.optout.model.OptoutSlot;
 import org.prebid.server.bidder.optout.model.Viewer;
 import org.prebid.server.bidder.viant.ViantBidder;
+import org.prebid.server.privacy.gdpr.vendorlist.proto.PurposeCode;
 import org.prebid.server.proto.openrtb.ext.ExtPrebid;
 import org.prebid.server.proto.openrtb.ext.request.ExtUser;
 import org.prebid.server.proto.openrtb.ext.request.optout.ExtImpOptout;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -46,6 +49,9 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 public class OptoutBidderTest extends VertxTest {
 
     private static final String ENDPOINT_URL = "https://test.endpoint.com";
+    private static final int OPTOUT_VENDOR_ID = 227;
+    private static final int NOT_OPTOUT_VENDOR_ID = 123;
+    private static final String DEFAULT_BID_CURRENCY = "EUR";
 
     private OptoutBidder target;
 
@@ -61,21 +67,7 @@ public class OptoutBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestShouldReturnErrorWhenAllImpsAreInvalid() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(
-                givenImp(imp -> imp.ext(mapper.valueToTree(ExtPrebid.of(null, mapper.createArrayNode())))));
-
-        // when
-        final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getValue()).isEmpty();
-        assertThat(result.getErrors()).hasSize(1);
-    }
-
-    @Test
-    public void makeHttpRequestShouldReturnErrorForImpWithEmptyExt() {
+    public void makeHttpRequestsShouldReturnErrorForImpWithEmptyExt() {
         final BidRequest bidRequest = givenBidRequest(
                 givenImp(imp -> imp.ext(mapper.valueToTree(ExtPrebid.of(null, mapper.createArrayNode())))));
 
@@ -119,6 +111,29 @@ public class OptoutBidderTest extends VertxTest {
     }
 
     @Test
+    public void makeHttpRequestsShouldReturnErrorWhenNotBannerImp() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                givenImp(imp -> imp
+                        .id("imp-1")
+                        .banner(null)
+                        .video(Video.builder().build())
+                        .ext(givenImpExt("publisher", "adslot"))));
+
+        // when
+        final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getValue()).isEmpty();
+        assertThat(result.getErrors())
+                .hasSize(1)
+                .allSatisfy(error -> {
+                    assertThat(error.getType()).isEqualTo(BidderError.Type.bad_input);
+                    assertThat(error.getMessage()).isEqualTo("optout: imp imp-1 is not banner");
+                });
+    }
+
+    @Test
     public void makeHttpRequestsShouldReturnExtImpData() {
         // given
         final ObjectNode customs = mapper.createObjectNode().put("custom1", "customValue")
@@ -134,15 +149,14 @@ public class OptoutBidderTest extends VertxTest {
         // then
         assertThat(result.getErrors()).isEmpty();
 
-        assertThat(result.getValue()).hasSize(1)
+        assertThat(result.getValue())
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(OptoutRequest::getPublisher)
+                .extracting(OptoutRequest::getPublisher)
                 .containsExactly("publisher");
-        assertThat(result.getValue()).hasSize(1)
+        assertThat(result.getValue())
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(OptoutRequest::getOrtb2)
-                .singleElement()
-                .isNotNull();
+                .extracting(OptoutRequest::getOrtb2)
+                .doesNotContainNull();
         assertThat(result.getValue())
                 .extracting(HttpRequest::getPayload)
                 .flatExtracting(OptoutRequest::getSlots)
@@ -157,7 +171,7 @@ public class OptoutBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestShouldReturnOSWhenMayForwardPersonalData() {
+    public void makeHttpRequestsShouldReturnOS() {
         // given
         final BidRequest bidRequest = givenBidRequest(
                 request -> request.device(Device.builder()
@@ -171,17 +185,17 @@ public class OptoutBidderTest extends VertxTest {
 
         // then
         assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue()).hasSize(1)
+        assertThat(result.getValue())
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(OptoutRequest::getOs)
+                .extracting(OptoutRequest::getOs)
                 .containsExactly("ios");
     }
 
     @Test
-    public void makeHttpRequestShouldReturnGdpr() {
+    public void makeHttpRequestsShouldReturnGdpr() {
         // given
         final BidRequest bidRequest = givenBidRequest(
-                request -> request.regs(Regs.builder().gdpr(1).build()),
+                request -> request.regs(Regs.builder().gdpr(0).build()),
                 givenImp(imp -> imp.ext(
                         givenImpExt("publisher", "adslot"))));
 
@@ -192,18 +206,37 @@ public class OptoutBidderTest extends VertxTest {
         assertThat(result.getErrors()).isEmpty();
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(OptoutRequest::getGdpr)
+                .extracting(OptoutRequest::getGdpr)
+                .containsExactly(0);
+    }
+
+    @Test
+    public void makeHttpRequestsShouldReturnDefaultValueForGdprIfGdprIsNull() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request.regs(Regs.builder().gdpr(null).build()),
+                givenImp(imp -> imp.ext(
+                        givenImpExt("publisher", "adslot"))));
+
+        // when
+        final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .extracting(HttpRequest::getPayload)
+                .extracting(OptoutRequest::getGdpr)
                 .containsExactly(1);
     }
 
     @Test
-    public void makeHttpRequestShouldReturnViewerIfMayForwardPersonalData() {
+    public void makeHttpRequestsShouldReturnViewerIfGdprAllowsForwardPersonalData() {
         // given
-        final String consent = TCStringEncoder.newBuilder().version(2).addPurposesConsent(2).encode();
+        final User user = givenUser("buyeruid-1", NOT_OPTOUT_VENDOR_ID);
         final BidRequest bidRequest = givenBidRequest(
                 request -> request
                         .regs(Regs.builder().gdpr(0).build())
-                        .user(User.builder().buyeruid("buyeruid").consent(consent).build()),
+                        .user(user),
                 givenImp(imp -> imp.ext(
                         givenImpExt("publisher", "adslot"))));
 
@@ -214,13 +247,131 @@ public class OptoutBidderTest extends VertxTest {
         assertThat(result.getErrors()).isEmpty();
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getPayload)
-                .flatExtracting(OptoutRequest::getViewer)
-                .singleElement()
-                .isEqualTo(Viewer.of("buyeruid", "PREBID"));
+                .extracting(OptoutRequest::getViewer)
+                .containsExactly(Viewer.of(user.getBuyeruid(), "PREBID"));
     }
 
     @Test
-    public void makeHttpRequestShouldReturnHeaders() {
+    public void makeHttpRequestsShouldReturnViewerIfConsentAllowsForwardPersonalData() {
+        // given
+        final User user = givenUser("buyeruid-2", OPTOUT_VENDOR_ID);
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request
+                        .regs(Regs.builder().gdpr(1).build())
+                        .user(user),
+                givenImp(imp -> imp.ext(
+                        givenImpExt("publisher", "adslot"))));
+
+        // when
+        final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .extracting(HttpRequest::getPayload)
+                .extracting(OptoutRequest::getViewer)
+                .containsExactly(Viewer.of(user.getBuyeruid(), "PREBID"));
+    }
+
+    @Test
+    public void makeHttpRequestsShouldNotReturnViewerIfGdprAndConsentNotAllowsForwardPersonalData() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request
+                        .regs(Regs.builder().gdpr(1).build())
+                        .user(givenUser("buyeruid-3", NOT_OPTOUT_VENDOR_ID)),
+                givenImp(imp -> imp.ext(
+                        givenImpExt("publisher", "adslot"))));
+
+        // when
+        final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .extracting(HttpRequest::getPayload)
+                .extracting(OptoutRequest::getViewer)
+                .containsOnlyNulls();
+    }
+
+    @Test
+    public void makeHttpRequestsShouldMaskOrtb2RequestIfGdprAndConsentNotAllowsForwardPersonalData() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request.device(Device.builder()
+                                .ip("127.0.0.1")
+                                .ipv6("0000:0000:0000:0000:0000:0000:0000:0001")
+                                .os("ios")
+                                .build())
+                        .regs(Regs.builder().gdpr(1).build())
+                        .user(givenUser("buyeruid-4", NOT_OPTOUT_VENDOR_ID)),
+                givenImp(imp -> imp.ext(
+                        givenImpExt(ExtImpOptout.of("publisher", "adslot", null, true)))));
+
+        // when
+        final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        final ExtUser expectedUserExtFromOrtb2 = ExtUser.builder().build();
+        expectedUserExtFromOrtb2.addProperty("optout", mapper.createObjectNode().put("redacted", true));
+
+        assertThat(result.getErrors()).isEmpty();
+
+        assertThat(result.getValue())
+                .extracting(HttpRequest::getPayload)
+                .extracting(OptoutRequest::getOrtb2)
+                .extracting(inputRequest -> mapper.readValue(inputRequest, BidRequest.class))
+                .extracting(BidRequest::getDevice)
+                .containsExactly(Device.builder().os("ios").build());
+
+        assertThat(result.getValue())
+                .extracting(HttpRequest::getPayload)
+                .extracting(OptoutRequest::getOrtb2)
+                .extracting(inputRequest -> mapper.readValue(inputRequest, BidRequest.class))
+                .extracting(BidRequest::getUser)
+                .containsExactly(User.builder().ext(expectedUserExtFromOrtb2).build());
+    }
+
+    @Test
+    public void makeHttpRequestsShouldReturnCurrencySettings() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request.cur(Collections.singletonList("JPY")),
+                givenImp(imp -> imp.ext(
+                        givenImpExt("publisher", "adslot"))));
+
+        // when
+        final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue())
+                .extracting(HttpRequest::getPayload)
+                .extracting(OptoutRequest::getCur)
+                .containsExactly(CurrencySettings.of("JPY", 1));
+    }
+
+    @Test
+    public void makeHttpRequestsShouldReturnDefaultCurrencySettingsIfRequestCurrencyIsEmpty() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(
+                request -> request.cur(Collections.emptyList()),
+                givenImp(imp -> imp.ext(
+                        givenImpExt("publisher", "adslot"))));
+
+        // when
+        final Result<List<HttpRequest<OptoutRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .extracting(HttpRequest::getPayload)
+                .extracting(OptoutRequest::getCur)
+                .containsExactly(CurrencySettings.of(DEFAULT_BID_CURRENCY, 1));
+    }
+
+    @Test
+    public void makeHttpRequestsShouldReturnHeaders() {
         // given
         final BidRequest bidRequest = givenBidRequest(
                 request -> request
@@ -338,7 +489,7 @@ public class OptoutBidderTest extends VertxTest {
         assertThat(result.getErrors()).hasSize(1)
                 .allSatisfy(error -> {
                     assertThat(error.getType()).isEqualTo(BidderError.Type.bad_server_response);
-                    assertThat(error.getMessage()).startsWith("optout: invalid response JSON:");
+                    assertThat(error.getMessage()).startsWith("invalid response: invalid_response");
                 });
         assertThat(result.getValue()).isEmpty();
     }
@@ -384,7 +535,8 @@ public class OptoutBidderTest extends VertxTest {
         assertThat(result.getErrors()).hasSize(1)
                 .allSatisfy(error -> {
                     assertThat(error.getType()).isEqualTo(BidderError.Type.bad_server_response);
-                    assertThat(error.getMessage()).startsWith("optout: invalid bid for impression"); });
+                    assertThat(error.getMessage()).startsWith("optout: invalid bid for impression");
+                });
         assertThat(result.getValue()).isEmpty();
     }
 
@@ -627,6 +779,20 @@ public class OptoutBidderTest extends VertxTest {
 
     private static ObjectNode givenImpExt(ExtImpOptout extImpOptout) {
         return mapper.valueToTree(ExtPrebid.of(null, extImpOptout));
+    }
+
+    private static User givenUser(String buyeruid, int vendorConsent) {
+        return User.builder()
+                .buyeruid(buyeruid)
+                .consent(TCStringEncoder.newBuilder()
+                        .version(2)
+                        .addPurposesConsent(PurposeCode.TWO.code())
+                        .addVendorConsent(vendorConsent)
+                        .encode())
+                .ext(ExtUser.builder()
+                        .data(mapper.createObjectNode().put("optout_data", "optout_value"))
+                        .build())
+                .build();
     }
 
     private static OptoutRequest givenOptoutRequest(UnaryOperator<OptoutRequest.OptoutRequestBuilder> requestCustomizer,

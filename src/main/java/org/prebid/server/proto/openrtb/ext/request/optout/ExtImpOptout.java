@@ -14,5 +14,6 @@ public class ExtImpOptout {
 
     ObjectNode customs;
 
+    @JsonProperty("includeOrtb2")
     Boolean includeOrtb2;
 }
