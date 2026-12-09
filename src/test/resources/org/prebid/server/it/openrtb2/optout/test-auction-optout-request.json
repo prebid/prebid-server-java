@@ -22,7 +22,7 @@
               "mapCustomKey3": 3
             }
           },
-          "includeOrtb2": true
+          "includeOrtb2": false
         }
       }
     }
