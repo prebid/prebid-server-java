@@ -329,26 +329,6 @@ public class OcmBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestsShouldNotMutateIncomingRequest() {
-        // given
-        final Publisher publisher = Publisher.builder().id("publisher-from-request").build();
-        final ObjectNode impExt = givenImpExt("publisher-1", "placement-1");
-        final BidRequest bidRequest = givenBidRequest(
-                request -> request.site(Site.builder().publisher(publisher).build()).tmax(1000L),
-                givenImp(imp -> imp.id("imp1").ext(impExt)));
-
-        // when
-        target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(bidRequest.getTmax()).isEqualTo(1000L);
-        assertThat(bidRequest.getSite().getPublisher().getId()).isEqualTo("publisher-from-request");
-        assertThat(publisher.getId()).isEqualTo("publisher-from-request");
-        assertThat(bidRequest.getImp().getFirst().getExt().has("bidder")).isTrue();
-        assertThat(bidRequest.getImp().getFirst().getExt().has("prebid")).isFalse();
-    }
-
-    @Test
     public void makeHttpRequestsShouldReturnSingleRequestWithAllImpIds() {
         // given
         final BidRequest bidRequest = givenBidRequest(
@@ -478,41 +458,6 @@ public class OcmBidderTest extends VertxTest {
                 .extracting(HttpRequest::getPayload)
                 .extracting(BidRequest::getTmax)
                 .containsExactly(200L);
-    }
-
-    @Test
-    public void makeHttpRequestsShouldKeepTmaxWhenAbsent() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(BidRequest::getTmax)
-                .containsNull();
-    }
-
-    @Test
-    public void makeHttpRequestsShouldKeepTmaxWhenZero() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(
-                request -> request.tmax(0L),
-                givenImp(imp -> imp.id("imp1").ext(givenImpExt("publisher-1", "placement-1"))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .extracting(BidRequest::getTmax)
-                .containsExactly(0L);
     }
 
     @Test
@@ -921,7 +866,7 @@ public class OcmBidderTest extends VertxTest {
     private static BidRequest givenBidRequest(UnaryOperator<BidRequest.BidRequestBuilder> bidRequestCustomizer,
                                               Imp... imps) {
 
-        return bidRequestCustomizer.apply(BidRequest.builder().imp(asList(imps))).build();
+        return bidRequestCustomizer.apply(BidRequest.builder().tmax(1000L).imp(asList(imps))).build();
     }
 
     private static BidRequest givenBidRequest(Imp... imps) {

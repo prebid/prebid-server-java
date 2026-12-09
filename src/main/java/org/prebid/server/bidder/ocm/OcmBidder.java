@@ -144,10 +144,7 @@ public class OcmBidder implements Bidder<BidRequest> {
                 .build();
     }
 
-    private static Long reduceTmax(Long tmax, long bufferMs) {
-        if (tmax == null || tmax <= 0) {
-            return tmax;
-        }
+    private static long reduceTmax(long tmax, long bufferMs) {
         return Math.min(Math.max(tmax - bufferMs, bufferMs), tmax);
     }
 
