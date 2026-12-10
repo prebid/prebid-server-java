@@ -19,7 +19,7 @@ import org.prebid.server.functional.model.request.auction.ImpExt
 import org.prebid.server.functional.model.request.auction.ImpExtPrebid
 import org.prebid.server.functional.model.request.auction.StoredAuctionResponse
 import org.prebid.server.functional.model.request.auction.StoredBidResponse
-import org.prebid.server.functional.model.request.get.GeneralGetRequest
+import org.prebid.server.functional.model.request.get.GetAuctionRequest
 import org.prebid.server.functional.model.request.profile.Profile
 import org.prebid.server.functional.model.request.profile.ImpProfile
 import org.prebid.server.functional.model.request.profile.ProfileMergePrecedence
@@ -1590,7 +1590,7 @@ class ProfileSpec extends BaseSpec {
         profileRequestDao.save(StoredProfileRequest.getProfile(requestProfile))
 
         and: "Default get request"
-        def getRequest = GeneralGetRequest.getDefault().tap {
+        def getRequest = GetAuctionRequest.getDefault().tap {
             it.requestProfiles = [requestProfile.id]
         }
 
@@ -1605,7 +1605,7 @@ class ProfileSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = pbsWithStoredProfiles.sendGeneralGetRequest(getRequest)
+        def response = pbsWithStoredProfiles.sendGetAuctionRequest(getRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -1641,7 +1641,7 @@ class ProfileSpec extends BaseSpec {
         profileImpDao.save(StoredProfileImp.getProfile(impProfile))
 
         and: "Default get request"
-        def getRequest = GeneralGetRequest.getDefault().tap {
+        def getRequest = GetAuctionRequest.getDefault().tap {
             it.impProfiles = [impProfile.id]
         }
 
@@ -1655,7 +1655,7 @@ class ProfileSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = pbsWithStoredProfiles.sendGeneralGetRequest(getRequest)
+        def response = pbsWithStoredProfiles.sendGetAuctionRequest(getRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -1670,7 +1670,7 @@ class ProfileSpec extends BaseSpec {
 
     def "PBS should use request profile for general get request when profile included as parameter and exist in filesystem"() {
         given: "Default get request"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.requestProfiles = [fileRequestProfile.id]
         }
 
@@ -1684,7 +1684,7 @@ class ProfileSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = pbsWithStoredProfiles.sendGeneralGetRequest(generalGetRequest)
+        def response = pbsWithStoredProfiles.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -1716,7 +1716,7 @@ class ProfileSpec extends BaseSpec {
 
     def "PBS should use imp profile for general get request when profile included as parameter and exist in filesystem"() {
         given: "Default GeneralGetRequest"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.impProfiles = [fileImpProfile.id]
         }
 
@@ -1730,7 +1730,7 @@ class ProfileSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = pbsWithStoredProfiles.sendGeneralGetRequest(generalGetRequest)
+        def response = pbsWithStoredProfiles.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -1750,7 +1750,7 @@ class ProfileSpec extends BaseSpec {
         profileRequestDao.save(StoredProfileRequest.getProfile(requestProfile))
 
         and: "Default GeneralGetRequest"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.impProfiles = [requestProfile.id]
         }
 
@@ -1765,7 +1765,7 @@ class ProfileSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = pbsWithStoredProfiles.sendGeneralGetRequest(generalGetRequest)
+        def response = pbsWithStoredProfiles.sendGetAuctionRequest(generalGetRequest)
 
         then: "PBS should emit proper warning"
         assert response.ext?.warnings[ErrorType.PREBID]*.code == [999]
@@ -1808,7 +1808,7 @@ class ProfileSpec extends BaseSpec {
         profileImpDao.save(StoredProfileImp.getProfile(impProfile))
 
         and: "Default GeneralGetRequest"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.requestProfiles = [impProfile.id]
         }
 
@@ -1822,7 +1822,7 @@ class ProfileSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = pbsWithStoredProfiles.sendGeneralGetRequest(generalGetRequest)
+        def response = pbsWithStoredProfiles.sendGetAuctionRequest(generalGetRequest)
 
         then: "PBS should emit proper warning"
         assert response.ext?.warnings[ErrorType.PREBID]*.code == [999]
@@ -1842,7 +1842,7 @@ class ProfileSpec extends BaseSpec {
     def "PBS should emit error and metrics when request profile missing for profile general get parameter"() {
         given: "Default GeneralGetRequest"
         def requestProfile = PBSUtils.randomString
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.requestProfiles = [requestProfile]
         }
 
@@ -1858,7 +1858,7 @@ class ProfileSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = pbsWithStoredProfiles.sendGeneralGetRequest(generalGetRequest)
+        def response = pbsWithStoredProfiles.sendGetAuctionRequest(generalGetRequest)
 
         then: "PBS should emit proper warning"
         assert response.ext?.warnings[ErrorType.PREBID]*.code == [999]
@@ -1905,7 +1905,7 @@ class ProfileSpec extends BaseSpec {
     def "PBS should emit error and metrics when imp profile missing for profile general get parameter"() {
         given: "Default GeneralGetRequest"
         def impProfileId = PBSUtils.randomString
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.impProfiles = [impProfileId]
         }
 
@@ -1921,7 +1921,7 @@ class ProfileSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = pbsWithStoredProfiles.sendGeneralGetRequest(generalGetRequest)
+        def response = pbsWithStoredProfiles.sendGetAuctionRequest(generalGetRequest)
 
         then: "PBS should emit proper warning"
         assert response.ext?.warnings[ErrorType.PREBID]*.code == [999]
@@ -1979,7 +1979,7 @@ class ProfileSpec extends BaseSpec {
         profileImpDao.save(StoredProfileImp.getProfile(impProfile))
 
         and: "Default GeneralGetRequest"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.requestProfiles = [firstRequestProfile, secondRequestProfile].id
             it.impProfiles = [impProfile.id]
         }
@@ -1997,7 +1997,7 @@ class ProfileSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = pbsWithStoredProfiles.sendGeneralGetRequest(generalGetRequest)
+        def response = pbsWithStoredProfiles.sendGetAuctionRequest(generalGetRequest)
 
         then: "PBS should emit proper warning"
         assert response.ext?.warnings[ErrorType.PREBID]*.message.contains(LIMIT_ERROR_MESSAGE)
@@ -2047,7 +2047,7 @@ class ProfileSpec extends BaseSpec {
         profileRequestDao.save(StoredProfileRequest.getProfile(requestProfile))
 
         and: "Default GeneralGetRequest"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.requestProfiles = [requestProfile.id]
         }
 
@@ -2062,7 +2062,7 @@ class ProfileSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = pbsWithStoredProfiles.sendGeneralGetRequest(generalGetRequest)
+        def response = pbsWithStoredProfiles.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -2099,7 +2099,7 @@ class ProfileSpec extends BaseSpec {
         profileImpDao.save(StoredProfileImp.getProfile(impProfile))
 
         and: "Default GeneralGetRequest"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.impProfiles = [impProfile.id]
         }
 
@@ -2114,7 +2114,7 @@ class ProfileSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = pbsWithStoredProfiles.sendGeneralGetRequest(generalGetRequest)
+        def response = pbsWithStoredProfiles.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors

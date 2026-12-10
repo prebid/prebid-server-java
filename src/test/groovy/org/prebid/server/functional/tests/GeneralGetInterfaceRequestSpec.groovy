@@ -10,7 +10,7 @@ import org.prebid.server.functional.model.request.auction.DeviceType
 import org.prebid.server.functional.model.request.auction.PrebidStoredRequest
 import org.prebid.server.functional.model.request.auction.PublicCountryIp
 import org.prebid.server.functional.model.request.auction.StoredAuctionResponse
-import org.prebid.server.functional.model.request.get.GeneralGetRequest
+import org.prebid.server.functional.model.request.get.GetAuctionRequest
 import org.prebid.server.functional.model.response.auction.SeatBid
 import org.prebid.server.functional.service.PrebidServerException
 import org.prebid.server.functional.util.PBSUtils
@@ -34,7 +34,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -45,14 +45,14 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
         where:
         generalGetRequest << [
-                new GeneralGetRequest(storedRequestId: PBSUtils.randomNumber),
-                new GeneralGetRequest(storedRequestIdLegacy: PBSUtils.randomNumber)
+                new GetAuctionRequest(storedRequestId: PBSUtils.randomNumber),
+                new GetAuctionRequest(storedRequestIdLegacy: PBSUtils.randomNumber)
         ]
     }
 
     def "PBS should prioritise new storedRequest param over legacy when both present"() {
         given: "General get request with new and old stored request param"
-        def generalGetRequest = new GeneralGetRequest(storedRequestId: PBSUtils.randomNumber,
+        def generalGetRequest = new GetAuctionRequest(storedRequestId: PBSUtils.randomNumber,
                 storedRequestIdLegacy: PBSUtils.randomNumber)
 
         and: "Default stored request"
@@ -63,7 +63,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -75,10 +75,10 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
     def "PBS should respond with error when process bid request is not specified in general get request"() {
         given: "General get request without stored request param"
-        def generalGetRequest = new GeneralGetRequest()
+        def generalGetRequest = new GetAuctionRequest()
 
         when: "PBS processes general get request"
-        defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Request should fail with an error"
         def exception = thrown(PrebidServerException)
@@ -98,7 +98,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -109,17 +109,17 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
         where:
         generalGetRequest                                                            | distributionType
-        GeneralGetRequest.default.tap { it.accountId = PBSUtils.randomNumber }       | SITE
-        GeneralGetRequest.default.tap { it.accountId = PBSUtils.randomNumber }       | APP
-        GeneralGetRequest.default.tap { it.accountId = PBSUtils.randomNumber }       | DOOH
-        GeneralGetRequest.default.tap { it.accountIdLegacy = PBSUtils.randomNumber } | SITE
-        GeneralGetRequest.default.tap { it.accountIdLegacy = PBSUtils.randomNumber } | APP
-        GeneralGetRequest.default.tap { it.accountIdLegacy = PBSUtils.randomNumber } | DOOH
+        GetAuctionRequest.default.tap { it.accountId = PBSUtils.randomNumber }       | SITE
+        GetAuctionRequest.default.tap { it.accountId = PBSUtils.randomNumber }       | APP
+        GetAuctionRequest.default.tap { it.accountId = PBSUtils.randomNumber }       | DOOH
+        GetAuctionRequest.default.tap { it.accountIdLegacy = PBSUtils.randomNumber } | SITE
+        GetAuctionRequest.default.tap { it.accountIdLegacy = PBSUtils.randomNumber } | APP
+        GetAuctionRequest.default.tap { it.accountIdLegacy = PBSUtils.randomNumber } | DOOH
     }
 
     def "PBS should prioritise new accountId param over legacy when both present"() {
         given: "Default General get request"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.accountId = PBSUtils.randomNumber
             it.accountIdLegacy = PBSUtils.randomNumber
         }
@@ -134,7 +134,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -146,7 +146,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
     def "PBS should apply tmax from general get request when it's specified"() {
         given: "Default General get request"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.timeoutMax = PBSUtils.getRandomNumber(3000, 5000)
         }
 
@@ -158,7 +158,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -170,7 +170,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
     def "PBS shouldn't apply tmax from general get request when it's set to 0"() {
         given: "Default General get request"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.timeoutMax = 0
         }
 
@@ -182,7 +182,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -194,7 +194,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
     def "PBS should use tmax from stored request when timeoutMax from general get request is negative"() {
         given: "General get request with negative timeoutMax"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.timeoutMax = PBSUtils.randomNegativeNumber
         }
 
@@ -209,7 +209,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors or warnings"
         assert !response.ext?.errors
@@ -221,7 +221,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
     def "PBS should apply debug from general get request when it's specified"() {
         given: "Default General get request"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.debug = debugCondition
         }
 
@@ -236,7 +236,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -255,8 +255,9 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
     def "PBS should apply test from general GET request when specified"() {
         given: "Default General get request"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.test = testCondition
+            it.debug = null
         }
 
         and: "Default stored request"
@@ -270,7 +271,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -280,8 +281,8 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         def bidderRequest = bidder.getBidderRequest(request.id)
         assert bidderRequest.test == testCondition
 
-        and: "Bidder request should not update debug parameter"
-        assert !bidderRequest.ext?.prebid?.debug
+        and: "Bidder request should disable debug parameter"
+        assert bidderRequest.ext?.prebid?.debug == DISABLED
 
         where:
         testCondition << [DISABLED, ENABLED]
@@ -290,7 +291,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should apply outputformat from general get request when it's specified"() {
         given: "Default General get request"
         def outputFormat = PBSUtils.randomString
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.outputFormat = outputFormat
         }
 
@@ -302,7 +303,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -315,7 +316,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should apply outputmodule from general get request when it's specified"() {
         given: "Default General get request"
         def outputModule = PBSUtils.randomString
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.outputModule = outputModule
         }
 
@@ -327,7 +328,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -340,7 +341,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should apply storedAuctionResponse from general get request when it's specified"() {
         given: "Default General get request"
         def storedAuctionResponseId = PBSUtils.randomString
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.storedAuctionResponseId = storedAuctionResponseId
         }
 
@@ -358,7 +359,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedResponseDao.save(storedResponse)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should contain same stored auction response as requested"
         assert response.seatbid == [storedAuctionResponse]
@@ -377,7 +378,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should apply dnt from general get request when it's specified"() {
         given: "Default General get request"
         def dnt = PBSUtils.randomNumber
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.doNotTrack = dnt
         }
 
@@ -389,7 +390,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -403,7 +404,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should apply lmt from general get request when it's specified"() {
         given: "Default General get request"
         def lmt = PBSUtils.randomNumber
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.limitAdTracking = lmt
         }
 
@@ -415,7 +416,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -429,7 +430,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should apply bcat from general get request when it's specified"() {
         given: "Default General get request"
         def bcat = [PBSUtils.randomString]
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.blockedCategories = bcat
         }
 
@@ -441,7 +442,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -455,7 +456,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should apply badv from general get request when it's specified"() {
         given: "Default General get request"
         def badv = [PBSUtils.randomString]
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.blockedAdvertisers = badv
         }
 
@@ -467,7 +468,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -481,7 +482,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should apply page from general get request when it's specified"() {
         given: "Default General get request"
         def page = PBSUtils.randomString
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.page = page
         }
 
@@ -493,7 +494,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -507,7 +508,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should apply app bundle from general get request when specified"() {
         given: "Default General get request"
         def bundle = PBSUtils.randomString
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.appBundle = bundle
         }
 
@@ -519,7 +520,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -533,7 +534,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should apply app name from general get request when specified"() {
         given: "Default General get request"
         def name = PBSUtils.randomString
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.appName = name
         }
 
@@ -545,7 +546,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -559,7 +560,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should apply app store URL from general get request when specified"() {
         given: "Default General get request"
         def storeUrl = PBSUtils.randomString
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.storeUrl = storeUrl
         }
 
@@ -571,7 +572,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -584,7 +585,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
     def "PBS should apply distribution data from general get request when it's specified"() {
         given: "Default General get request"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.contentGenre = PBSUtils.randomString
             it.contentLanguage = PBSUtils.randomString
             it.contentRating = PBSUtils.randomString
@@ -603,7 +604,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -628,7 +629,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should apply series from general get request when it's specified"() {
         given: "Default General get request"
         def contentSeries = PBSUtils.randomString
-        def generalGetRequest = (rawGeneralGetRequest(contentSeries) as GeneralGetRequest).tap {
+        def generalGetRequest = (rawGeneralGetRequest(contentSeries) as GetAuctionRequest).tap {
             it.storedRequestId = PBSUtils.randomString
         }
 
@@ -640,7 +641,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -651,22 +652,22 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
         where:
         distributionType | rawGeneralGetRequest
-        SITE             | { String series -> new GeneralGetRequest(contentSeries: series) }
-        APP              | { String series -> new GeneralGetRequest(contentSeries: series) }
-        DOOH             | { String series -> new GeneralGetRequest(contentSeries: series) }
+        SITE             | { String series -> new GetAuctionRequest(contentSeries: series) }
+        APP              | { String series -> new GetAuctionRequest(contentSeries: series) }
+        DOOH             | { String series -> new GetAuctionRequest(contentSeries: series) }
 
-        SITE             | { String series -> new GeneralGetRequest(contentSeriesAlias: series) }
-        APP              | { String series -> new GeneralGetRequest(contentSeriesAlias: series) }
-        DOOH             | { String series -> new GeneralGetRequest(contentSeriesAlias: series) }
+        SITE             | { String series -> new GetAuctionRequest(contentSeriesAlias: series) }
+        APP              | { String series -> new GetAuctionRequest(contentSeriesAlias: series) }
+        DOOH             | { String series -> new GetAuctionRequest(contentSeriesAlias: series) }
 
-        SITE             | { String series -> new GeneralGetRequest(contentSeries: series, contentSeriesAlias: PBSUtils.randomString) }
-        APP              | { String series -> new GeneralGetRequest(contentSeries: series, contentSeriesAlias: PBSUtils.randomString) }
-        DOOH             | { String series -> new GeneralGetRequest(contentSeries: series, contentSeriesAlias: PBSUtils.randomString) }
+        SITE             | { String series -> new GetAuctionRequest(contentSeries: series, contentSeriesAlias: PBSUtils.randomString) }
+        APP              | { String series -> new GetAuctionRequest(contentSeries: series, contentSeriesAlias: PBSUtils.randomString) }
+        DOOH             | { String series -> new GetAuctionRequest(contentSeries: series, contentSeriesAlias: PBSUtils.randomString) }
     }
 
     def "PBS should apply device ip info from general get request when it's specified"() {
         given: "Default General get request"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.deviceIp = deviceIp
         }
 
@@ -678,7 +679,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -697,7 +698,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
     def "PBS should apply device params from general get request when it's specified"() {
         given: "Default General get request"
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.deviceUa = PBSUtils.randomString
             it.deviceType = PBSUtils.getRandomEnum(DeviceType)
             it.deviceIfa = PBSUtils.randomString
@@ -712,7 +713,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -730,7 +731,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
     def "PBS should populate site.page from referer header when page is not specified"() {
         given: "Default General get request"
-        def generalGetRequest = GeneralGetRequest.getDefault()
+        def generalGetRequest = GetAuctionRequest.getDefault()
 
         and: "Default stored request"
         def request = BidRequest.getDefaultBidRequest().tap {
@@ -744,7 +745,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
         when: "PBS processes general get request"
         def page = "http://${PBSUtils.randomString}"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest, ['Referer': page])
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest, ['Referer': page])
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -757,7 +758,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
     def "PBS should apply user agent info from #header header of get request when parameter is not specified"() {
         given: "Default General get request"
-        def generalGetRequest = GeneralGetRequest.getDefault()
+        def generalGetRequest = GetAuctionRequest.getDefault()
 
         and: "Default stored request"
         def request = BidRequest.getDefaultBidRequest()
@@ -768,7 +769,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
         when: "PBS processes general get request"
         def ua = PBSUtils.randomString
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest, ['User-Agent': '', (header): ua]) // remove original user-agent
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest, ['User-Agent': '', (header): ua]) // remove original user-agent
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -784,7 +785,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
     def "PBS should apply device ip info from #header header of get request when parameter is not specified"() {
         given: "Default General get request"
-        def generalGetRequest = GeneralGetRequest.getDefault()
+        def generalGetRequest = GetAuctionRequest.getDefault()
 
         and: "Default stored request"
         def request = BidRequest.getDefaultBidRequest()
@@ -794,7 +795,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest, [(header): deviceIp])
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest, [(header): deviceIp])
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -822,7 +823,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should use original values from stored request when it's not specified in get request"() {
         given: "Default General get request"
         def storedRequestId = PBSUtils.randomString
-        def generalGetRequest = new GeneralGetRequest(storedRequestId: storedRequestId)
+        def generalGetRequest = new GetAuctionRequest(storedRequestId: storedRequestId)
 
         and: "Default stored request"
         def bidRequestDevice = new Device().tap {
@@ -852,7 +853,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -873,7 +874,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should use default debug value when it's not specified in get request"() {
         given: "Default General get request"
         def storedRequestId = PBSUtils.randomString
-        def generalGetRequest = new GeneralGetRequest(storedRequestId: storedRequestId)
+        def generalGetRequest = new GetAuctionRequest(storedRequestId: storedRequestId)
 
         and: "Default stored request"
         def request = BidRequest.getDefaultBidRequest().tap {
@@ -885,7 +886,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -901,7 +902,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
     def "PBS should use original content values from stored #channel request when it's not specified in get request"() {
         given: "Default General get request"
         def storedRequestId = PBSUtils.randomString
-        def generalGetRequest = new GeneralGetRequest(storedRequestId: storedRequestId)
+        def generalGetRequest = new GetAuctionRequest(storedRequestId: storedRequestId)
 
         and: "Default stored request"
         def content = Content.getDefaultContent().tap {
@@ -924,7 +925,7 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = defaultPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors

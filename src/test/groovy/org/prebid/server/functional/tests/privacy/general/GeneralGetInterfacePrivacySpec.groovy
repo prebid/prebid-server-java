@@ -11,7 +11,7 @@ import org.prebid.server.functional.model.request.auction.Regs
 import org.prebid.server.functional.model.request.auction.RegsExt
 import org.prebid.server.functional.model.request.auction.User
 import org.prebid.server.functional.model.request.auction.UserExt
-import org.prebid.server.functional.model.request.get.GeneralGetRequest
+import org.prebid.server.functional.model.request.get.GetAuctionRequest
 import org.prebid.server.functional.tests.privacy.PrivacyBaseSpec
 import org.prebid.server.functional.util.PBSUtils
 import org.prebid.server.functional.util.privacy.CcpaConsent
@@ -45,7 +45,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
                 .setDisclosedVendors([GENERIC_VENDOR_ID])
                 .build()
                 .toString()
-        def generalGetRequest = (consentGeneralRequest(consentValue) as GeneralGetRequest).tap {
+        def generalGetRequest = (consentGeneralRequest(consentValue) as GetAuctionRequest).tap {
             it.storedRequestId = PBSUtils.randomNumber
         }
 
@@ -57,7 +57,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -70,9 +70,9 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         where:
         consentGeneralRequest <<
                 [
-                        { String tcfConsent -> new GeneralGetRequest(tcfConsent: tcfConsent) },
-                        { String tcfConsent -> new GeneralGetRequest(tcfConsent: tcfConsent, generalConsent: PBSUtils.randomString) },
-                        { String tcfConsent -> new GeneralGetRequest(tcfConsent: tcfConsent, consentString: PBSUtils.randomString) },
+                        { String tcfConsent -> new GetAuctionRequest(tcfConsent: tcfConsent) },
+                        { String tcfConsent -> new GetAuctionRequest(tcfConsent: tcfConsent, generalConsent: PBSUtils.randomString) },
+                        { String tcfConsent -> new GetAuctionRequest(tcfConsent: tcfConsent, consentString: PBSUtils.randomString) },
                 ]
     }
 
@@ -84,7 +84,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
                 .setDisclosedVendors([GENERIC_VENDOR_ID])
                 .build()
                 .toString()
-        def generalGetRequest = (consentGeneralRequest(consentValue) as GeneralGetRequest).tap {
+        def generalGetRequest = (consentGeneralRequest(consentValue) as GetAuctionRequest).tap {
             it.storedRequestId = PBSUtils.randomNumber
             it.consentType = TCF_1
         }
@@ -97,7 +97,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -110,15 +110,15 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         where:
         consentGeneralRequest <<
                 [
-                        { String gppConsent -> new GeneralGetRequest(generalConsent: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent, generalConsent: PBSUtils.randomString) }
+                        { String gppConsent -> new GetAuctionRequest(generalConsent: gppConsent) },
+                        { String gppConsent -> new GetAuctionRequest(consentString: gppConsent) },
+                        { String gppConsent -> new GetAuctionRequest(consentString: gppConsent, generalConsent: PBSUtils.randomString) }
                 ]
     }
 
     def "PBS should recognise consent as US Privacy when consent type is us_privacy"() {
         given: "Default General get request"
-        def generalGetRequest = (consentGeneralRequest(new CcpaConsent().getConsentString()) as GeneralGetRequest).tap {
+        def generalGetRequest = (consentGeneralRequest(new CcpaConsent().getConsentString()) as GetAuctionRequest).tap {
             it.storedRequestId = PBSUtils.randomNumber
             it.consentType = US_PRIVACY
         }
@@ -131,7 +131,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -155,16 +155,16 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         where:
         consentGeneralRequest <<
                 [
-                        { String gppConsent -> new GeneralGetRequest(generalConsent: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent, generalConsent: PBSUtils.randomString) }
+                        { String gppConsent -> new GetAuctionRequest(generalConsent: gppConsent) },
+                        { String gppConsent -> new GetAuctionRequest(consentString: gppConsent) },
+                        { String gppConsent -> new GetAuctionRequest(consentString: gppConsent, generalConsent: PBSUtils.randomString) }
                 ]
     }
 
     def "PBS should recognise consent as GPP when consent type is GPP"() {
         given: "Default General get request"
         def consentValue = new UsNatV1Consent.Builder().build().toString()
-        def generalGetRequest = (consentGeneralRequest(consentValue) as GeneralGetRequest).tap {
+        def generalGetRequest = (consentGeneralRequest(consentValue) as GetAuctionRequest).tap {
             it.storedRequestId = PBSUtils.randomNumber
             it.consentType = GPP
         }
@@ -177,7 +177,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -200,9 +200,9 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         where:
         consentGeneralRequest <<
                 [
-                        { String gppConsent -> new GeneralGetRequest(generalConsent: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent, generalConsent: PBSUtils.randomString) }
+                        { String gppConsent -> new GetAuctionRequest(generalConsent: gppConsent) },
+                        { String gppConsent -> new GetAuctionRequest(consentString: gppConsent) },
+                        { String gppConsent -> new GetAuctionRequest(consentString: gppConsent, generalConsent: PBSUtils.randomString) }
                 ]
     }
 
@@ -225,7 +225,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should contain error"
         assert response.ext?.errors[PREBID]*.code == [999]
@@ -233,15 +233,14 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
 
         where:
         consentGeneralRequest << [
-                new GeneralGetRequest(generalConsent: PBSUtils.randomString),
-                new GeneralGetRequest(consentString: PBSUtils.randomString),
-                new GeneralGetRequest(consentString: PBSUtils.randomString, generalConsent: PBSUtils.randomString)
+                new GetAuctionRequest(generalConsent: PBSUtils.randomString),
+                new GetAuctionRequest(consentString: PBSUtils.randomString),
+                new GetAuctionRequest(consentString: PBSUtils.randomString, generalConsent: PBSUtils.randomString)
         ]
     }
 
     def "PBS should return an error when consentType is missing"() {
         given: "Default General get request"
-        def consentValue = PBSUtils.randomString
         def accountId = PBSUtils.randomNumber.toString()
         def generalGetRequest = consentGeneralRequest.tap {
             it.storedRequestId = PBSUtils.randomNumber
@@ -259,17 +258,29 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
-        then: "Response should contain error"
-        assert response.ext?.errors[PREBID]*.code == [999]
-        assert response.ext?.errors[PREBID]*.message == ["Invalid consent_type param passed"]
+        then: "Response should not contain errors and warnings"
+        assert !response.ext?.errors
+        assert !response.ext?.warnings
+
+        and: "Shouldn't contain other privacy info"
+        def bidderRequest = bidder.getBidderRequest(request.id)
+        verifyAll(bidderRequest.regs) {
+            !it.coppa
+            !it.gdpr
+            !it.gpc
+            !it.usPrivacy
+            !it.gpp
+            !it.gppSid
+            ext == new RegsExt()
+        }
 
         where:
         consentGeneralRequest << [
-                new GeneralGetRequest(generalConsent: PBSUtils.randomString),
-                new GeneralGetRequest(consentString: PBSUtils.randomString),
-                new GeneralGetRequest(consentString: PBSUtils.randomString, generalConsent: PBSUtils.randomString)
+                new GetAuctionRequest(generalConsent: PBSUtils.randomString),
+                new GetAuctionRequest(consentString: PBSUtils.randomString),
+                new GetAuctionRequest(consentString: PBSUtils.randomString, generalConsent: PBSUtils.randomString)
         ]
     }
 
@@ -277,7 +288,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         given: "Default General get request"
         def gdprValue = PBSUtils.randomBinary
         def accountId = PBSUtils.randomNumber
-        def generalGetRequest = (consentGeneralRequest(gdprValue) as GeneralGetRequest).tap {
+        def generalGetRequest = (consentGeneralRequest(gdprValue) as GetAuctionRequest).tap {
             it.storedRequestId = PBSUtils.randomNumber
             it.accountId = accountId
         }
@@ -299,7 +310,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -311,16 +322,16 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
 
         where:
         consentGeneralRequest << [
-                { Integer gdpr -> new GeneralGetRequest(gdpr: gdpr) },
-                { Integer gdpr -> new GeneralGetRequest(gdprApplies: gdpr) },
-                { Integer gdpr -> new GeneralGetRequest(gdpr: gdpr, gdprApplies: PBSUtils.randomBoolean) },
+                { Integer gdpr -> new GetAuctionRequest(gdpr: gdpr) },
+                { Integer gdpr -> new GetAuctionRequest(gdprApplies: gdpr) },
+                { Integer gdpr -> new GetAuctionRequest(gdpr: gdpr, gdprApplies: PBSUtils.randomBoolean) },
         ]
     }
 
     def "PBS should apply usp from general get request when it's specified"() {
         given: "Default General get request"
         def usp = new CcpaConsent().getConsentString()
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.usPrivacy = usp
         }
 
@@ -332,7 +343,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -346,7 +357,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
     def "PBS should apply addtl_consent from general get request when it's specified"() {
         given: "Default General get request"
         def addtlConsent = PBSUtils.randomString
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.additionalConsent = addtlConsent
         }
 
@@ -358,7 +369,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -372,7 +383,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
     def "PBS should apply gpp from general get request when it's specified"() {
         given: "Default General get request"
         def gppConsent = SIMPLE_GPC_DISALLOW_LOGIC.toString()
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.gpp = gppConsent
         }
 
@@ -384,7 +395,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -398,7 +409,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
     def "PBS should apply gpp section ids from general get request when it's specified"() {
         given: "Default General get request"
         def gppSids = [PBSUtils.getRandomEnum(GppSectionId.class, [TCF_EU_V2, HEADER_V1])].intValue
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.gppSid = gppSids
         }
 
@@ -410,7 +421,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -424,7 +435,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
     def "PBS should apply coppa from general get request when it's specified"() {
         given: "Default General get request"
         def coppa = PBSUtils.randomBinary
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.coppa = coppa
         }
 
@@ -436,7 +447,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -450,7 +461,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
     def "PBS should apply gpc from general get request when it's specified"() {
         given: "Default General get request"
         def gpc = PBSUtils.randomBinary
-        def generalGetRequest = GeneralGetRequest.default.tap {
+        def generalGetRequest = GetAuctionRequest.default.tap {
             it.globalPrivacyControl = gpc
         }
 
@@ -462,7 +473,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -476,7 +487,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
     def "PBS should use original values from stored request when it's not specified in get request"() {
         given: "Default General get request"
         def storedRequestId = PBSUtils.randomString
-        def generalGetRequest = new GeneralGetRequest(storedRequestId: storedRequestId)
+        def generalGetRequest = new GetAuctionRequest(storedRequestId: storedRequestId)
 
         and: "Default stored request"
         def userForRequest = User.defaultUser.tap {
@@ -501,7 +512,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         storedRequestDao.save(storedRequest)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -519,7 +530,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         given: "Default General get request"
         def consentValue = new TcfConsent.Builder().setDisclosedVendors([GENERIC_VENDOR_ID]).build().toString()
         def accountId = PBSUtils.randomNumber.toString()
-        def generalGetRequest = (consentGeneralRequest(consentValue) as GeneralGetRequest).tap {
+        def generalGetRequest = (consentGeneralRequest(consentValue) as GetAuctionRequest).tap {
             it.storedRequestId = PBSUtils.randomNumber
             it.accountId = accountId
             it.debug = DebugCondition.ENABLED
@@ -546,7 +557,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         flushMetrics(privacyPbsService)
 
         when: "PBS processes general get request"
-        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+        def response = privacyPbsService.sendGetAuctionRequest(generalGetRequest)
 
         then: "Response should not contain errors and warnings"
         assert !response.ext?.errors
@@ -581,12 +592,12 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         where:
         consentGeneralRequest <<
                 [
-                        { String gppConsent -> new GeneralGetRequest(tcfConsent: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(generalConsent: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(tcfConsent: gppConsent, generalConsent: PBSUtils.randomString) },
-                        { String gppConsent -> new GeneralGetRequest(tcfConsent: gppConsent, consentString: PBSUtils.randomString) },
-                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent, generalConsent: PBSUtils.randomString) }
+                        { String gppConsent -> new GetAuctionRequest(tcfConsent: gppConsent) },
+                        { String gppConsent -> new GetAuctionRequest(generalConsent: gppConsent) },
+                        { String gppConsent -> new GetAuctionRequest(consentString: gppConsent) },
+                        { String gppConsent -> new GetAuctionRequest(tcfConsent: gppConsent, generalConsent: PBSUtils.randomString) },
+                        { String gppConsent -> new GetAuctionRequest(tcfConsent: gppConsent, consentString: PBSUtils.randomString) },
+                        { String gppConsent -> new GetAuctionRequest(consentString: gppConsent, generalConsent: PBSUtils.randomString) }
                 ]
     }
 }

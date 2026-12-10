@@ -11,7 +11,7 @@ import org.prebid.server.functional.util.PBSUtils
 
 import static org.prebid.server.functional.model.request.auction.DebugCondition.ENABLED
 
-class GeneralGetRequest {
+class GetAuctionRequest {
 
     @JsonProperty("srid")
     String storedRequestId
@@ -287,8 +287,8 @@ class GeneralGetRequest {
     @JsonProperty("unknown_alias")
     String unknownAlias
 
-    static GeneralGetRequest getDefault(String storedRequestId = PBSUtils.randomNumber) {
-        new GeneralGetRequest(storedRequestId: storedRequestId, debug: ENABLED)
+    static GetAuctionRequest getDefault(String storedRequestId = PBSUtils.randomNumber) {
+        new GetAuctionRequest(storedRequestId: storedRequestId, debug: ENABLED)
     }
 
     String resolveStoredRequestId() {
