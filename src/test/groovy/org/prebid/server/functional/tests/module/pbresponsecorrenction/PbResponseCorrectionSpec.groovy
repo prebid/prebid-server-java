@@ -801,10 +801,10 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
         then: "PBS response should contain seatNonBid for called bidder"
         assert response.ext.seatnonbid.size() == 1
-        verifyAll(response.ext.seatnonbid[0]) {
-            it.seat == GENERIC
-            it.nonBid[0].impId == bidRequest.imp[0].id
-            it.nonBid[0].statusCode == RESPONSE_REJECTED_IN_BANNER_VIDEO
+        verifyAll(response.ext.seatnonbid) {
+            it.seat == [GENERIC]
+            it.nonBid[0].impId == [bidRequest.imp[0].id]
+            it.nonBid[0].statusCode == [RESPONSE_REJECTED_IN_BANNER_VIDEO]
         }
 
         and: "Seat bid should be empty"
@@ -839,11 +839,11 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
         then: "PBS response should contain seatNonBid for called bidder"
         assert response.ext.seatnonbid.size() == 1
-
-        def seatNonBid = response.ext.seatnonbid[0]
-        assert seatNonBid.seat == GENERIC
-        assert seatNonBid.nonBid[0].impId == bidRequest.imp[0].id
-        assert seatNonBid.nonBid[0].statusCode == RESPONSE_REJECTED_IN_BANNER_VIDEO
+        verifyAll(response.ext.seatnonbid) {
+            it.seat == [GENERIC]
+            it.nonBid[0].impId == [bidRequest.imp[0].id]
+            it.nonBid[0].statusCode == [RESPONSE_REJECTED_IN_BANNER_VIDEO]
+        }
 
         and: "Seat bid should be empty"
         assert response.seatbid.isEmpty()
@@ -872,11 +872,11 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
         then: "PBS response should contain seatNonBid for called bidder"
         assert response.ext.seatnonbid.size() == 1
-
-        def seatNonBid = response.ext.seatnonbid[0]
-        assert seatNonBid.seat == GENERIC
-        assert seatNonBid.nonBid[0].impId == bidRequest.imp[0].id
-        assert seatNonBid.nonBid[0].statusCode == RESPONSE_REJECTED_IN_BANNER_VIDEO
+        verifyAll(response.ext.seatnonbid) {
+            it.seat == [GENERIC]
+            it.nonBid[0].impId == [bidRequest.imp[0].id]
+            it.nonBid[0].statusCode == [RESPONSE_REJECTED_IN_BANNER_VIDEO]
+        }
 
         and: "Seat bid should be empty"
         assert response.seatbid.isEmpty()
@@ -935,11 +935,11 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
         then: "PBS response should contain seatNonBid for called bidder"
         assert response.ext.seatnonbid.size() == 1
-
-        def seatNonBid = response.ext.seatnonbid
-        assert seatNonBid.seat == [GENERIC]
-        assert seatNonBid.nonBid[0].impId == [bidRequest.imp[0].id]
-        assert seatNonBid.nonBid[0].statusCode == [RESPONSE_REJECTED_IN_BANNER_VIDEO]
+        verifyAll(response.ext.seatnonbid) {
+            it.seat == [GENERIC]
+            it.nonBid[0].impId == [bidRequest.imp[0].id]
+            it.nonBid[0].statusCode == [RESPONSE_REJECTED_IN_BANNER_VIDEO]
+        }
 
         and: "Seat bid should be empty"
         assert response.seatbid.isEmpty()
