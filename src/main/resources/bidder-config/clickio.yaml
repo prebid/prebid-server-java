@@ -4,6 +4,8 @@ adapters:
     geoscope:
       - global
     ortb-version: "2.6"
+    ortb:
+      multiformat-supported: false
     meta-info:
       maintainer-email: github@clickio.com
       app-media-types:

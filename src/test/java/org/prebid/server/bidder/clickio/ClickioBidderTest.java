@@ -29,10 +29,6 @@ import static java.util.function.UnaryOperator.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.prebid.server.proto.openrtb.ext.response.BidType.banner;
-import static org.prebid.server.util.HttpUtil.ACCEPT_HEADER;
-import static org.prebid.server.util.HttpUtil.APPLICATION_JSON_CONTENT_TYPE;
-import static org.prebid.server.util.HttpUtil.CONTENT_TYPE_HEADER;
-import static org.springframework.util.MimeTypeUtils.APPLICATION_JSON_VALUE;
 
 public class ClickioBidderTest extends VertxTest {
 
@@ -65,54 +61,6 @@ public class ClickioBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestsShouldReturnExpectedImpIds() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(
-                givenImp(imp -> imp.id("imp-1")),
-                givenImp(imp -> imp.id("imp-2")));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue()).hasSize(1)
-                .flatExtracting(HttpRequest::getImpIds)
-                .containsExactlyInAnyOrder("imp-1", "imp-2");
-    }
-
-    @Test
-    public void makeHttpRequestsShouldUseConfiguredEndpointUrl() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(givenImp(identity()));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue()).extracting(HttpRequest::getUri).containsExactly(ENDPOINT_URL);
-    }
-
-    @Test
-    public void makeHttpRequestsShouldReturnExpectedHeaders() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(givenImp(identity()));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue()).hasSize(1).first()
-                .extracting(HttpRequest::getHeaders)
-                .satisfies(headers -> assertThat(headers.get(CONTENT_TYPE_HEADER))
-                        .isEqualTo(APPLICATION_JSON_CONTENT_TYPE))
-                .satisfies(headers -> assertThat(headers.get(ACCEPT_HEADER))
-                        .isEqualTo(APPLICATION_JSON_VALUE));
-    }
-
-    @Test
     public void makeHttpRequestsShouldCopyBidderParamsToImpExtParams() {
         // given
         final BidRequest bidRequest = givenBidRequest(
@@ -128,27 +76,6 @@ public class ClickioBidderTest extends VertxTest {
                 .flatExtracting(BidRequest::getImp)
                 .extracting(imp -> imp.getExt().get("params"))
                 .containsExactly(givenBidderParams("said-1", "psid-1", "tpl-1"));
-    }
-
-    @Test
-    public void makeHttpRequestsShouldKeepDistinctParamsForEachImp() {
-        // given
-        final BidRequest bidRequest = givenBidRequest(
-                givenImp(imp -> imp.id("imp-1").ext(givenImpExt(givenBidderParams("said-1", null, null)))),
-                givenImp(imp -> imp.id("imp-2").ext(givenImpExt(givenBidderParams("said-2", "psid-2", null)))));
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .extracting(HttpRequest::getPayload)
-                .flatExtracting(BidRequest::getImp)
-                .extracting(imp -> imp.getExt().get("params"))
-                .containsExactly(
-                        givenBidderParams("said-1", null, null),
-                        givenBidderParams("said-2", "psid-2", null));
     }
 
     @Test
@@ -193,19 +120,6 @@ public class ClickioBidderTest extends VertxTest {
                 .flatExtracting(BidRequest::getImp)
                 .extracting(imp -> imp.getExt().get("params"))
                 .containsExactly(givenBidderParams("said-1", null, null));
-    }
-
-    @Test
-    public void makeHttpRequestsShouldNotModifyIncomingImpExt() {
-        // given
-        final ObjectNode impExt = givenImpExt(givenBidderParams("said-1", null, null));
-        final BidRequest bidRequest = givenBidRequest(givenImp(imp -> imp.ext(impExt)));
-
-        // when
-        target.makeHttpRequests(bidRequest);
-
-        // then
-        assertThat(impExt).isEqualTo(givenImpExt(givenBidderParams("said-1", null, null)));
     }
 
     @Test

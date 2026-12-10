@@ -50,7 +50,7 @@ public class ClickioBidder implements Bidder<BidRequest> {
 
     private static Imp modifyImp(Imp imp) {
         final ObjectNode modifiedImpExt = imp.getExt().deepCopy();
-        modifiedImpExt.set(PARAMS_PROPERTY, modifiedImpExt.get(BIDDER_PROPERTY).deepCopy());
+        modifiedImpExt.set(PARAMS_PROPERTY, modifiedImpExt.get(BIDDER_PROPERTY));
         return imp.toBuilder().ext(modifiedImpExt).build();
     }
 
