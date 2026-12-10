@@ -226,7 +226,10 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         }
 
         and: "Default stored request"
-        def request = BidRequest.getDefaultBidRequest()
+        def request = BidRequest.getDefaultBidRequest().tap {
+            it.test = null
+            it.ext.prebid.debug = null
+        }
 
         and: "Save storedRequest into DB"
         def storedRequest = StoredRequest.getStoredRequest(generalGetRequest.resolveStoredRequestId(), request)
@@ -240,10 +243,48 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
         assert !response.ext?.warnings
 
         and: "Bidder request should contain debug from param"
-        assert bidder.getBidderRequest(request.id).ext.prebid.debug == debugCondition
+        def bidderRequest = bidder.getBidderRequest(request.id)
+        assert bidderRequest.ext.prebid.debug == debugCondition
+
+        and: "Bidder request should not update test parameter"
+        assert !bidderRequest.test
 
         where:
         debugCondition << [DISABLED, ENABLED]
+    }
+
+    def "PBS should apply test from general GET request when specified"() {
+        given: "Default General get request"
+        def generalGetRequest = GeneralGetRequest.default.tap {
+            it.test = testCondition
+        }
+
+        and: "Default stored request"
+        def request = BidRequest.getDefaultBidRequest().tap {
+            it.test = null
+            it.ext.prebid.debug = null
+        }
+
+        and: "Save storedRequest into DB"
+        def storedRequest = StoredRequest.getStoredRequest(generalGetRequest.resolveStoredRequestId(), request)
+        storedRequestDao.save(storedRequest)
+
+        when: "PBS processes general get request"
+        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+
+        then: "Response should not contain errors and warnings"
+        assert !response.ext?.errors
+        assert !response.ext?.warnings
+
+        and: "Bidder request should contain test from parameter"
+        def bidderRequest = bidder.getBidderRequest(request.id)
+        assert bidderRequest.test == testCondition
+
+        and: "Bidder request should not update debug parameter"
+        assert !bidderRequest.ext?.prebid?.debug
+
+        where:
+        testCondition << [DISABLED, ENABLED]
     }
 
     def "PBS should apply outputformat from general get request when it's specified"() {

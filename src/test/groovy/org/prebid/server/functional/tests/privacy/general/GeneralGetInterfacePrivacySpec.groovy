@@ -17,7 +17,6 @@ import org.prebid.server.functional.util.PBSUtils
 import org.prebid.server.functional.util.privacy.CcpaConsent
 import org.prebid.server.functional.util.privacy.TcfConsent
 import org.prebid.server.functional.util.privacy.gpp.v1.UsNatV1Consent
-import spock.lang.RepeatUntilFailure
 
 import static org.prebid.server.functional.model.config.Purpose.P2
 import static org.prebid.server.functional.model.config.PurposeEnforcement.BASIC
@@ -73,7 +72,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
                 [
                         { String tcfConsent -> new GeneralGetRequest(tcfConsent: tcfConsent) },
                         { String tcfConsent -> new GeneralGetRequest(tcfConsent: tcfConsent, generalConsent: PBSUtils.randomString) },
-                        { String tcfConsent -> new GeneralGetRequest(tcfConsent: tcfConsent, generalConsentString: PBSUtils.randomString) },
+                        { String tcfConsent -> new GeneralGetRequest(tcfConsent: tcfConsent, consentString: PBSUtils.randomString) },
                 ]
     }
 
@@ -112,8 +111,8 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         consentGeneralRequest <<
                 [
                         { String gppConsent -> new GeneralGetRequest(generalConsent: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(generalConsentString: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(generalConsentString: gppConsent, generalConsent: PBSUtils.randomString) }
+                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent) },
+                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent, generalConsent: PBSUtils.randomString) }
                 ]
     }
 
@@ -140,13 +139,13 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
 
         and: "Bidder request should contain regs.usPrivacy"
         def bidderRequest = bidder.getBidderRequest(request.id)
-        verifyAll (bidderRequest) {
+        verifyAll(bidderRequest) {
             regs.usPrivacy == new CcpaConsent().getConsentString()
             regs.ext == new RegsExt()
         }
 
         and: "Shouldn't contain other privacy info"
-        verifyAll (bidderRequest.regs) {
+        verifyAll(bidderRequest.regs) {
             !it.coppa
             !it.gpc
             !it.gpp
@@ -157,8 +156,8 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         consentGeneralRequest <<
                 [
                         { String gppConsent -> new GeneralGetRequest(generalConsent: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(generalConsentString: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(generalConsentString: gppConsent, generalConsent: PBSUtils.randomString) }
+                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent) },
+                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent, generalConsent: PBSUtils.randomString) }
                 ]
     }
 
@@ -189,7 +188,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         assert bidderRequest.regs.gpp == consentValue
 
         and: "Shouldn't contain other privacy info"
-        verifyAll (bidderRequest.regs) {
+        verifyAll(bidderRequest.regs) {
             !it.coppa
             !it.gpc
             !it.gppSid
@@ -202,16 +201,15 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         consentGeneralRequest <<
                 [
                         { String gppConsent -> new GeneralGetRequest(generalConsent: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(generalConsentString: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(generalConsentString: gppConsent, generalConsent: PBSUtils.randomString) }
+                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent) },
+                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent, generalConsent: PBSUtils.randomString) }
                 ]
     }
 
     def "PBS should return an error when consent type is invalid"() {
         given: "Default General get request"
-        def consentValue = PBSUtils.randomString
         def accountId = PBSUtils.randomNumber.toString()
-        def generalGetRequest = (consentGeneralRequest(consentValue) as GeneralGetRequest).tap {
+        def generalGetRequest = consentGeneralRequest.tap {
             it.storedRequestId = PBSUtils.randomNumber
             it.accountId = accountId
             it.consentType = BOGUS
@@ -234,12 +232,45 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         assert response.ext?.errors[PREBID]*.message == ["Invalid consent_type param passed"]
 
         where:
-        consentGeneralRequest <<
-                [
-                        { String gppConsent -> new GeneralGetRequest(generalConsent: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(generalConsentString: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(generalConsentString: gppConsent, generalConsent: PBSUtils.randomString) }
-                ]
+        consentGeneralRequest << [
+                new GeneralGetRequest(generalConsent: PBSUtils.randomString),
+                new GeneralGetRequest(consentString: PBSUtils.randomString),
+                new GeneralGetRequest(consentString: PBSUtils.randomString, generalConsent: PBSUtils.randomString)
+        ]
+    }
+
+    def "PBS should return an error when consentType is missing"() {
+        given: "Default General get request"
+        def consentValue = PBSUtils.randomString
+        def accountId = PBSUtils.randomNumber.toString()
+        def generalGetRequest = consentGeneralRequest.tap {
+            it.storedRequestId = PBSUtils.randomNumber
+            it.accountId = accountId
+            it.consentType = null
+        }
+
+        and: "Default stored request"
+        def request = BidRequest.getDefaultBidRequest().tap {
+            setAccountId(accountId)
+        }
+
+        and: "Save storedRequest into DB"
+        def storedRequest = StoredRequest.getStoredRequest(generalGetRequest.resolveStoredRequestId(), request)
+        storedRequestDao.save(storedRequest)
+
+        when: "PBS processes general get request"
+        def response = privacyPbsService.sendGeneralGetRequest(generalGetRequest)
+
+        then: "Response should contain error"
+        assert response.ext?.errors[PREBID]*.code == [999]
+        assert response.ext?.errors[PREBID]*.message == ["Invalid consent_type param passed"]
+
+        where:
+        consentGeneralRequest << [
+                new GeneralGetRequest(generalConsent: PBSUtils.randomString),
+                new GeneralGetRequest(consentString: PBSUtils.randomString),
+                new GeneralGetRequest(consentString: PBSUtils.randomString, generalConsent: PBSUtils.randomString)
+        ]
     }
 
     def "PBS should apply gdpr from general get request when it's specified"() {
@@ -477,7 +508,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         assert !response.ext?.warnings
 
         and: "Bidder request should contain privacy data from original request"
-        verifyAll (bidder.getBidderRequest(request.id)) {
+        verifyAll(bidder.getBidderRequest(request.id)) {
             it.user.consent == userForRequest.consent
             it.user.ext.consentedProvidersSettings == userForRequest.ext.consentedProvidersSettings
             it.regs == regsForRequest
@@ -523,13 +554,13 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
 
         and: "Resolved request should contain TCF v2 privacy data"
         def bidderRequest = response.ext.debug.resolvedRequest
-        verifyAll (bidderRequest) {
+        verifyAll(bidderRequest) {
             it.user.consent == consentValue
             it.regs.gdpr == 1
         }
 
         and: "Shouldn't contain other privacy info"
-        verifyAll (bidderRequest.regs) {
+        verifyAll(bidderRequest.regs) {
             !it.coppa
             !it.gpc
             !it.usPrivacy
@@ -552,10 +583,10 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
                 [
                         { String gppConsent -> new GeneralGetRequest(tcfConsent: gppConsent) },
                         { String gppConsent -> new GeneralGetRequest(generalConsent: gppConsent) },
-                        { String gppConsent -> new GeneralGetRequest(generalConsentString: gppConsent) },
+                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent) },
                         { String gppConsent -> new GeneralGetRequest(tcfConsent: gppConsent, generalConsent: PBSUtils.randomString) },
-                        { String gppConsent -> new GeneralGetRequest(tcfConsent: gppConsent, generalConsentString: PBSUtils.randomString) },
-                        { String gppConsent -> new GeneralGetRequest(generalConsentString: gppConsent, generalConsent: PBSUtils.randomString) }
+                        { String gppConsent -> new GeneralGetRequest(tcfConsent: gppConsent, consentString: PBSUtils.randomString) },
+                        { String gppConsent -> new GeneralGetRequest(consentString: gppConsent, generalConsent: PBSUtils.randomString) }
                 ]
     }
 }

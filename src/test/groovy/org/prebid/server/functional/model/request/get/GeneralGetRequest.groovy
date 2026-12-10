@@ -30,6 +30,8 @@ class GeneralGetRequest {
 
     DebugCondition debug
 
+    DebugCondition test
+
     @JsonProperty("of")
     String outputFormat
 
@@ -181,9 +183,6 @@ class GeneralGetRequest {
     @JsonProperty("gdpr_consent")
     String generalConsent
 
-    @JsonProperty("consent_string")
-    String generalConsentString
-
     Integer gdpr
 
     @JsonProperty("gdpr_applies")
@@ -191,6 +190,9 @@ class GeneralGetRequest {
 
     @JsonProperty("addtl_consent")
     String additionalConsent
+
+    @JsonProperty("consent_string")
+    String consentString
 
     @JsonProperty("consent_type")
     ConsentType consentType

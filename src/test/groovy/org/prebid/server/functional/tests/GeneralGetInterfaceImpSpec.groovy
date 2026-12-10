@@ -5,6 +5,7 @@ import org.prebid.server.functional.model.request.amp.Targeting
 import org.prebid.server.functional.model.request.auction.BidRequest
 import org.prebid.server.functional.model.request.auction.Format
 import org.prebid.server.functional.model.request.auction.Imp
+import org.prebid.server.functional.model.request.auction.SecurityLevel
 import org.prebid.server.functional.model.request.auction.VideoPlacementSubtypes
 import org.prebid.server.functional.model.request.auction.VideoPlcmtSubtype
 import org.prebid.server.functional.model.request.get.GeneralGetRequest
@@ -18,6 +19,67 @@ import java.nio.charset.StandardCharsets
 import static org.prebid.server.functional.model.response.auction.ErrorType.PREBID
 
 class GeneralGetInterfaceImpSpec extends BaseSpec {
+
+    def "PBS should set imp secure by default when omitted in general get request and stored request"() {
+        given: "Default general get request"
+        def generalGetRequest = GeneralGetRequest.default
+
+        and: "Stored request without imp secure"
+        def request = BidRequest.getDefaultBidRequest().tap {
+            it.imp.first.secure = null
+        }
+
+        and: "Save stored request into DB"
+        def storedRequest = StoredRequest.getStoredRequest(generalGetRequest.resolveStoredRequestId(), request)
+        storedRequestDao.save(storedRequest)
+
+        and: "Default bid response"
+        def bidResponse = BidResponse.getDefaultBidResponse(request)
+        bidder.setResponse(request.id, bidResponse)
+
+        when: "PBS processes general get request"
+        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+
+        then: "Response should not contain errors and warnings"
+        assert !response.ext?.errors
+        assert !response.ext?.warnings
+
+        and: "Bidder request should contain secure imp by default"
+        def bidderRequest = bidder.getBidderRequest(request.id)
+        assert bidderRequest.imp.secure == [SecurityLevel.SECURE]
+    }
+
+    def "PBS should preserve imp secure from stored request when omitted in general get request"() {
+        given: "Default general get request"
+        def generalGetRequest = GeneralGetRequest.default
+
+        and: "Stored request with configured imp secure"
+        def request = BidRequest.getDefaultBidRequest().tap {
+            it.imp.first.secure = storedSecurity
+        }
+
+        and: "Save stored request into DB"
+        def storedRequest = StoredRequest.getStoredRequest(generalGetRequest.resolveStoredRequestId(), request)
+        storedRequestDao.save(storedRequest)
+
+        and: "Default bid response"
+        def bidResponse = BidResponse.getDefaultBidResponse(request)
+        bidder.setResponse(request.id, bidResponse)
+
+        when: "PBS processes general get request"
+        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+
+        then: "Response should not contain errors and warnings"
+        assert !response.ext?.errors
+        assert !response.ext?.warnings
+
+        and: "Bidder request should contain imp secure from stored request"
+        def bidderRequest = bidder.getBidderRequest(request.id)
+        assert bidderRequest.imp.secure == [storedSecurity]
+
+        where:
+        storedSecurity << [SecurityLevel.NON_SECURE, SecurityLevel.SECURE]
+    }
 
     def "PBS should apply mimes from general get request when it's specified"() {
         given: "Default General get request"
@@ -87,6 +149,37 @@ class GeneralGetInterfaceImpSpec extends BaseSpec {
 
         where:
         invalidMimes << [[''], [PBSUtils.randomNumber.toString()]]
+    }
+
+    def "PBS should omit mimes from bidder request when general get request contains only empty mime"() {
+        given: "Default General get request"
+        def invalidMimes = ['']
+        def generalGetRequest = GeneralGetRequest.default.tap {
+            it.mimes = (invalidMimes)
+        }
+
+        and: "Default stored request"
+        def request = BidRequest.getDefaultBidRequest()
+
+        and: "Save storedRequest into DB"
+        def storedRequest = StoredRequest.getStoredRequest(generalGetRequest.resolveStoredRequestId(), request)
+        storedRequestDao.save(storedRequest)
+
+        and: "Default bid response"
+        def bidResponse = BidResponse.getDefaultBidResponse(request)
+        bidder.setResponse(request.id, bidResponse)
+
+        when: "PBS processes general get request"
+        def response = defaultPbsService.sendGeneralGetRequest(generalGetRequest)
+
+        then: "Response should not contain errors and warnings"
+        assert !response.ext?.errors
+        assert !response.ext?.warnings
+
+        and: "Bidder request should contain only valid mimes from param"
+        def bidderRequest = bidder.getBidderRequest(request.id)
+        assert bidderRequest.imp.size() == 1
+        assert !bidderRequest.imp.first.singleMediaTypeData.mimes
     }
 
     def "PBS should apply width and height for banner imp from general get request when it's specified"() {
