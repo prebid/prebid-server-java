@@ -304,6 +304,7 @@ public class GetAuctionRequestFactoryTest extends VertxTest {
                 // User
                 .add("addtl_consent", "consentedProviders")
 
+                .add("test", "1")
                 .add("tmax", "3")
                 .add("bcat", "bCat0,bCat1")
                 .add("badv", "bAdv0,bAdv1")
@@ -355,6 +356,7 @@ public class GetAuctionRequestFactoryTest extends VertxTest {
                         .gppSid(List.of(6, 7))
                         .ext(ExtRegs.of(null, null, "gpc", null))
                         .build())
+                .test(1)
                 .ext(ExtRequest.of(ExtRequestPrebid.builder()
                         .debug(8)
                         .storedrequest(ExtStoredRequest.of("storedRequestId"))

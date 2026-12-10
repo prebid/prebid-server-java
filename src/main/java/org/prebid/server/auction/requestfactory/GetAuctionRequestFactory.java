@@ -214,6 +214,7 @@ public class GetAuctionRequestFactory {
                 .bcat(params.bCat())
                 .badv(params.bAdv())
                 .regs(initialRegs(params, consent))
+                .test(params.test())
                 .ext(initialExtRequest(params))
                 .build();
     }
@@ -558,6 +559,10 @@ public class GetAuctionRequestFactory {
             } catch (NumberFormatException e) {
                 throw new InvalidRequestException("Invalid number: " + e.getMessage());
             }
+        }
+
+        public Integer test() {
+            return getInteger("test");
         }
 
         public int debug() {

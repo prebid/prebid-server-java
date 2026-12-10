@@ -73,7 +73,7 @@ public class ActivityInfrastructureDebug {
         }
 
         metrics.updateRequestsActivityProcessedRulesCount();
-        if (atLeast(TraceLevel.verbose)) {
+        if (accountId != null && atLeast(TraceLevel.verbose)) {
             metrics.updateAccountActivityProcessedRulesCount(accountId);
         }
     }
@@ -110,7 +110,7 @@ public class ActivityInfrastructureDebug {
 
     public void updateActivityMetrics(Activity activity, ComponentType componentType, String componentName) {
         metrics.updateRequestsActivityDisallowedCount(activity);
-        if (atLeast(TraceLevel.verbose)) {
+        if (accountId != null && atLeast(TraceLevel.verbose)) {
             metrics.updateAccountActivityDisallowedCount(accountId, activity);
         }
         if (componentType == ComponentType.BIDDER) {
