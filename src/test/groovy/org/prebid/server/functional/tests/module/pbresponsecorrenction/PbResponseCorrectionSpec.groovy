@@ -65,7 +65,10 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         bidder.setResponse(bidRequest.id, bidResponse)
 
         and: "Save account with enabled response correction module"
-        def accountWithResponseCorrectionModule = accountWithResponseCorrectionModule(bidRequest.getAccountId(), responseCorrectionEnabled, appVideoHtmlEnabled, false)
+        def pbsResponseCorrection = new PbResponseCorrection(
+                enabled: responseCorrectionEnabled,
+                appVideoHtml: new AppVideoHtml(enabled: appVideoHtmlEnabled))
+        def accountWithResponseCorrectionModule = accountWithResponseCorrectionModule(bidRequest.getAccountId(), pbsResponseCorrection)
         accountDao.save(accountWithResponseCorrectionModule)
 
         when: "PBS processes auction request"
@@ -636,7 +639,10 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         def bidRequest = getDefaultBidRequest(APP)
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountWithResponseCorrectionModule(bidRequest.getAccountId(), enabledResponseCorrection, enabledSuppressIbv, false)
+        def pbsResponseCorrection = new PbResponseCorrection(
+                enabled: enabledResponseCorrection,
+                suppressInBannerVideo: new SuppressIbv(enabled: enabledSuppressIbv))
+        def accountWithResponseCorrectionModule = accountWithResponseCorrectionModule(bidRequest.getAccountId(), pbsResponseCorrection)
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -946,26 +952,18 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
     }
 
     private static Account accountWithResponseCorrectionModuleAndAppVideoHtml(String accountId) {
-        accountWithResponseCorrectionModule(accountId, true, true, false)
+        accountWithResponseCorrectionModule(accountId, new PbResponseCorrection(enabled: true, appVideoHtml: new AppVideoHtml(enabled: true)))
     }
 
-    private static Account accountWithResponseCorrectionModuleAndSuppressIbv(String accountId,
-                                                                             List<BidderName> excludeBidders = []) {
-
-        accountWithResponseCorrectionModule(accountId, true, false, true, excludeBidders)
+    private static Account accountWithResponseCorrectionModuleAndSuppressIbv(String accountId, List<BidderName> excludeBidders = []) {
+        accountWithResponseCorrectionModule(accountId, new PbResponseCorrection(
+                enabled: true,
+                suppressInBannerVideo: new SuppressIbv(enabled: true, excludedBidders: excludeBidders)))
     }
 
     private static Account accountWithResponseCorrectionModule(String accountId,
-                                                               boolean enabledPbResponseCorrection,
-                                                               boolean enabledAppVideoHtml,
-                                                               boolean enabledSuppressIbv,
-                                                               List<BidderName> excludeBidders = []) {
+                                                               PbResponseCorrection pbResponseCorrection) {
 
-        def pbResponseCorrection = new PbResponseCorrection().tap {
-            enabled = enabledPbResponseCorrection
-            appVideoHtml = new AppVideoHtml(enabled: enabledAppVideoHtml)
-            suppressInBannerVideo = new SuppressIbv(enabled: enabledSuppressIbv, excludedBidders: excludeBidders)
-        }
         def modulesConfig = new PbsModulesConfig(pbResponseCorrection: pbResponseCorrection)
         def accountConfig = new AccountConfig(hooks: new AccountHooksConfiguration(modules: modulesConfig))
         new Account(uuid: accountId, config: accountConfig)
