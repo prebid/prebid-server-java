@@ -67,7 +67,7 @@ public class OptoutBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestsShouldReturnErrorForImpWithEmptyExt() {
+    public void makeHttpRequestsShouldReturnErrorWhenImpExtIsNull() {
         final BidRequest bidRequest = givenBidRequest(
                 givenImp(imp -> imp.ext(mapper.valueToTree(ExtPrebid.of(null, mapper.createArrayNode())))));
 
