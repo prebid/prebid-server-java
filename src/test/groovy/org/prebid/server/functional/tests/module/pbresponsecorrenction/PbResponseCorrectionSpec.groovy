@@ -865,7 +865,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
         and: "Save account with enabled response correction module and suppress ibv"
         def accountWithResponseCorrectionModule = accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId()).tap {
-            config.auction.impressionLimit = bidRequest.imp.size()
+            config.auction = new AccountAuctionConfig(impressionLimit: bidRequest.imp.size())
         }
         accountDao.save(accountWithResponseCorrectionModule)
 
@@ -898,7 +898,7 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
 
         and: "Save account with enabled response correction module and suppress ibv"
         def accountWithResponseCorrectionModule = accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId()).tap {
-            config.auction.impressionLimit = bidRequest.imp.size()
+            config.auction= new AccountAuctionConfig(impressionLimit: bidRequest.imp.size())
         }
         accountDao.save(accountWithResponseCorrectionModule)
 
