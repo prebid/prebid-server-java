@@ -6,13 +6,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.prebid.server.auction.model.ClientIpHeader;
+import org.prebid.server.auction.model.ClientIpHeaderFormat;
 import org.prebid.server.exception.PreBidException;
 import org.prebid.server.model.CaseInsensitiveMultiMap;
 import org.prebid.server.model.HttpRequestContext;
 import org.prebid.server.util.HttpUtil;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 @ExtendWith(MockitoExtension.class)
 public class ImplicitParametersExtractorTest {
@@ -145,6 +150,56 @@ public class ImplicitParametersExtractorTest {
 
         // when and then
         assertThat(extractor.ipFrom(headers, remoteHost)).containsExactly("192.168.144.5");
+    }
+
+    @Test
+    public void ipFromShouldReadOnlyConfiguredHeadersInOrder() {
+        // given
+        extractor = new ImplicitParametersExtractor(psl, List.of(
+                ClientIpHeader.of("X-Azure-ClientIP", null),
+                ClientIpHeader.of("X-Forwarded-For", ClientIpHeaderFormat.IP)));
+        final CaseInsensitiveMultiMap headers = CaseInsensitiveMultiMap.builder()
+                .add("True-Client-IP", "192.168.144.1")
+                .add("X-Forwarded-For", "192.168.144.2")
+                .add("X-Azure-ClientIP", "192.168.144.3")
+                .build();
+
+        // when and then
+        assertThat(extractor.ipFrom(headers, "192.168.144.5"))
+                .containsExactly("192.168.144.3", "192.168.144.2", "192.168.144.5");
+    }
+
+    @Test
+    public void ipFromShouldStripPortsFromIpPortHeaders() {
+        // given
+        extractor = new ImplicitParametersExtractor(psl, List.of(
+                ClientIpHeader.of("CloudFront-Viewer-Address", ClientIpHeaderFormat.IP_PORT),
+                ClientIpHeader.of("X-Forwarded-For", ClientIpHeaderFormat.IP_PORT)));
+        final CaseInsensitiveMultiMap headers = CaseInsensitiveMultiMap.builder()
+                .add("CloudFront-Viewer-Address", "2600:1f18::7:46532")
+                .add("X-Forwarded-For", "203.0.113.7:5000, [2600:1f18::8]:5001")
+                .build();
+
+        // when and then
+        assertThat(extractor.ipFrom(headers, null))
+                .containsExactly("2600:1f18::7", "203.0.113.7", "2600:1f18::8");
+    }
+
+    @Test
+    public void ipFromShouldNotStripPortsFromIpHeaders() {
+        // given
+        final CaseInsensitiveMultiMap headers = CaseInsensitiveMultiMap.builder()
+                .add("X-Forwarded-For", "203.0.113.7:5000")
+                .build();
+
+        // when and then
+        assertThat(extractor.ipFrom(headers, null)).containsExactly("203.0.113.7:5000");
+    }
+
+    @Test
+    public void creationShouldFailOnHeaderWithNoName() {
+        assertThatIllegalArgumentException().isThrownBy(() ->
+                new ImplicitParametersExtractor(psl, List.of(ClientIpHeader.of(" ", ClientIpHeaderFormat.IP))));
     }
 
     @Test

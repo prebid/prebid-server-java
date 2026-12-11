@@ -500,6 +500,7 @@ If not defined in config all other Health Checkers would be disabled and endpoin
 - `ipv6.always-mask-right` - a bit mask for masking an IPv6 address of the device
 - `ipv6.anon-left-mask-bits` - a bit mask for anonymizing an IPv6 address of the device
 - `ipv6.private-networks` - a list of known private/local networks to skip masking of an IP address of the device
+- `client-ip.headers` - an ordered list of request headers read for the client IP address when the request has none, before the connection address. Each entry has a `name` and a `format`: `ip` (default) for a bare address, or `ip-port` for an address followed by a port, such as `CloudFront-Viewer-Address`. Values may hold several addresses separated by commas. When empty, `True-Client-IP`, `X-Forwarded-For` and `X-Real-IP` are read.
 
 ## Analytics
 - `analytics.global.adapters` - Names of analytics adapters that will work for each request, except those disabled at the account level.

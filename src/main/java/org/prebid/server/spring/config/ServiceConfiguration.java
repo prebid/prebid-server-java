@@ -53,6 +53,7 @@ import org.prebid.server.auction.gpp.SetuidGppService;
 import org.prebid.server.auction.gpp.processor.GppContextProcessor;
 import org.prebid.server.auction.gpp.processor.tcfeuv2.TcfEuV2ContextProcessor;
 import org.prebid.server.auction.gpp.processor.uspv1.UspV1ContextProcessor;
+import org.prebid.server.auction.model.ClientIpHeader;
 import org.prebid.server.auction.privacy.contextfactory.AmpPrivacyContextFactory;
 import org.prebid.server.auction.privacy.contextfactory.AuctionPrivacyContextFactory;
 import org.prebid.server.auction.privacy.contextfactory.CookieSyncPrivacyContextFactory;
@@ -289,8 +290,22 @@ public class ServiceConfiguration {
     }
 
     @Bean
-    ImplicitParametersExtractor implicitParametersExtractor(PublicSuffixList psl) {
-        return new ImplicitParametersExtractor(psl);
+    @ConfigurationProperties(prefix = "client-ip")
+    ClientIpConfigurationProperties clientIpConfigurationProperties() {
+        return new ClientIpConfigurationProperties();
+    }
+
+    @Data
+    private static class ClientIpConfigurationProperties {
+
+        private List<ClientIpHeader> headers;
+    }
+
+    @Bean
+    ImplicitParametersExtractor implicitParametersExtractor(PublicSuffixList psl,
+                                                            ClientIpConfigurationProperties clientIpProperties) {
+
+        return new ImplicitParametersExtractor(psl, clientIpProperties.getHeaders());
     }
 
     @Bean
