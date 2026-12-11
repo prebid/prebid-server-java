@@ -9,6 +9,7 @@ enum HookHttpEndpoint {
     AUCTION("/openrtb2/auction"),
     AUCTION_GET("GET /openrtb2/auction"),
     AUCTION_POST("POST /openrtb2/auction"),
+    AUCTION_INVALID("INVALID /openrtb2/auction"),
 
     AMP("/openrtb2/amp"),
     AMP_GET("GET /openrtb2/amp"),
