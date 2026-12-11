@@ -46,7 +46,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
                 .build()
                 .toString()
         def generalGetRequest = (consentGeneralRequest(consentValue) as GetAuctionRequest).tap {
-            it.storedRequestId = PBSUtils.randomNumber
+            it.storedRequestId = PBSUtils.randomString
         }
 
         and: "Default stored request"
@@ -85,7 +85,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
                 .build()
                 .toString()
         def generalGetRequest = (consentGeneralRequest(consentValue) as GetAuctionRequest).tap {
-            it.storedRequestId = PBSUtils.randomNumber
+            it.storedRequestId = PBSUtils.randomString
             it.consentType = TCF_1
         }
 
@@ -119,7 +119,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
     def "PBS should recognise consent as US Privacy when consent type is us_privacy"() {
         given: "Default General get request"
         def generalGetRequest = (consentGeneralRequest(new CcpaConsent().getConsentString()) as GetAuctionRequest).tap {
-            it.storedRequestId = PBSUtils.randomNumber
+            it.storedRequestId = PBSUtils.randomString
             it.consentType = US_PRIVACY
         }
 
@@ -165,7 +165,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         given: "Default General get request"
         def consentValue = new UsNatV1Consent.Builder().build().toString()
         def generalGetRequest = (consentGeneralRequest(consentValue) as GetAuctionRequest).tap {
-            it.storedRequestId = PBSUtils.randomNumber
+            it.storedRequestId = PBSUtils.randomString
             it.consentType = GPP
         }
 
@@ -210,7 +210,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         given: "Default General get request"
         def accountId = PBSUtils.randomNumber.toString()
         def generalGetRequest = consentGeneralRequest.tap {
-            it.storedRequestId = PBSUtils.randomNumber
+            it.storedRequestId = PBSUtils.randomString
             it.accountId = accountId
             it.consentType = BOGUS
         }
@@ -243,7 +243,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         given: "Default General get request"
         def accountId = PBSUtils.randomNumber.toString()
         def generalGetRequest = consentGeneralRequest.tap {
-            it.storedRequestId = PBSUtils.randomNumber
+            it.storedRequestId = PBSUtils.randomString
             it.accountId = accountId
             it.consentType = null
         }
@@ -289,7 +289,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         def gdprValue = PBSUtils.randomBinary
         def accountId = PBSUtils.randomNumber
         def generalGetRequest = (consentGeneralRequest(gdprValue) as GetAuctionRequest).tap {
-            it.storedRequestId = PBSUtils.randomNumber
+            it.storedRequestId = PBSUtils.randomString
             it.accountId = accountId
         }
 
@@ -531,7 +531,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         def consentValue = new TcfConsent.Builder().setDisclosedVendors([GENERIC_VENDOR_ID]).build().toString()
         def accountId = PBSUtils.randomNumber.toString()
         def generalGetRequest = (consentGeneralRequest(consentValue) as GetAuctionRequest).tap {
-            it.storedRequestId = PBSUtils.randomNumber
+            it.storedRequestId = PBSUtils.randomString
             it.accountId = accountId
             it.debug = DebugCondition.ENABLED
             it.consentType = TCF_2

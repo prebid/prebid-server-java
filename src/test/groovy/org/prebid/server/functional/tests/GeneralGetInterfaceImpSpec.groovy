@@ -187,7 +187,7 @@ class GeneralGetInterfaceImpSpec extends BaseSpec {
         def width = PBSUtils.randomNumber
         def height = PBSUtils.randomNumber
         def generalGetRequest = (bannerGeneralRequest(width, height) as GetAuctionRequest).tap {
-            it.storedRequestId = PBSUtils.randomNumber
+            it.storedRequestId = PBSUtils.randomString
         }
 
         and: "Default stored request"
@@ -431,7 +431,7 @@ class GeneralGetInterfaceImpSpec extends BaseSpec {
         given: "Default General get request"
         def side = PBSUtils.getRandomNumber(1, 10)
         def generalGetRequest = (bannerGeneralRequest(side) as GetAuctionRequest).tap {
-            it.storedRequestId = PBSUtils.randomNumber
+            it.storedRequestId = PBSUtils.randomString
         }
 
         and: "Default stored request"
@@ -1822,8 +1822,8 @@ class GeneralGetInterfaceImpSpec extends BaseSpec {
 
         where:
         generalGetRequest << [
-                new GetAuctionRequest(storedRequestId: PBSUtils.randomNumber),
-                new GetAuctionRequest(storedRequestIdLegacy: PBSUtils.randomNumber)
+                new GetAuctionRequest(storedRequestId: PBSUtils.randomString),
+                new GetAuctionRequest(storedRequestIdLegacy: PBSUtils.randomString)
         ]
     }
 }

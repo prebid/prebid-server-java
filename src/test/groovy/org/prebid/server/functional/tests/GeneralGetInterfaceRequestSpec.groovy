@@ -45,15 +45,15 @@ class GeneralGetInterfaceRequestSpec extends BaseSpec {
 
         where:
         generalGetRequest << [
-                new GetAuctionRequest(storedRequestId: PBSUtils.randomNumber),
-                new GetAuctionRequest(storedRequestIdLegacy: PBSUtils.randomNumber)
+                new GetAuctionRequest(storedRequestId: PBSUtils.randomString),
+                new GetAuctionRequest(storedRequestIdLegacy: PBSUtils.randomString)
         ]
     }
 
     def "PBS should prioritise new storedRequest param over legacy when both present"() {
         given: "General get request with new and old stored request param"
-        def generalGetRequest = new GetAuctionRequest(storedRequestId: PBSUtils.randomNumber,
-                storedRequestIdLegacy: PBSUtils.randomNumber)
+        def generalGetRequest = new GetAuctionRequest(storedRequestId: PBSUtils.randomString,
+                storedRequestIdLegacy: PBSUtils.randomString)
 
         and: "Default stored request"
         def request = BidRequest.getDefaultBidRequest()

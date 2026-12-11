@@ -287,7 +287,7 @@ class GetAuctionRequest {
     @JsonProperty("unknown_alias")
     String unknownAlias
 
-    static GetAuctionRequest getDefault(String storedRequestId = PBSUtils.randomNumber) {
+    static GetAuctionRequest getDefault(String storedRequestId = PBSUtils.randomString) {
         new GetAuctionRequest(storedRequestId: storedRequestId, debug: ENABLED)
     }
 
