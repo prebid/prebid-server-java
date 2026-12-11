@@ -1299,7 +1299,7 @@ public class MagniteBidder implements Bidder<BidRequest> {
                 ? null
                 : device.toBuilder()
                 .ext(mapper.fillExtension(
-                        ExtDevice.of(resolveAtts(device.getExt()), null),
+                        ExtDevice.of(resolveAtts(device.getExt()), null, null),
                         MagniteDeviceExt.of(MagniteDeviceExtRp.of(device.getPxratio()))))
                 .build();
     }
