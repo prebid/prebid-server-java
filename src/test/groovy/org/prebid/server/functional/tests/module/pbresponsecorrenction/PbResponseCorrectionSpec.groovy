@@ -864,7 +864,9 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule = accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId()).tap {
+            config.auction.impressionLimit = bidRequest.imp.size()
+        }
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
