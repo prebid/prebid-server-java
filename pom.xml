@@ -318,8 +318,8 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-localstack</artifactId>
+            <groupId>io.floci</groupId>
+            <artifactId>testcontainers-floci-aws</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

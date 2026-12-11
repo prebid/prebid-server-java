@@ -1,11 +1,11 @@
 package org.prebid.server.functional.service
 
+import io.floci.testcontainers.FlociContainer
 import org.prebid.server.functional.model.config.AccountConfig
 import org.prebid.server.functional.model.db.StoredImp
 import org.prebid.server.functional.model.db.StoredRequest
 import org.prebid.server.functional.model.db.StoredResponse
 import org.prebid.server.functional.util.ObjectMapperWrapper
-import org.testcontainers.containers.localstack.LocalStackContainer
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
 import software.amazon.awssdk.core.sync.RequestBody
@@ -21,40 +21,40 @@ import software.amazon.awssdk.services.s3.model.PutObjectResponse
 final class S3Service implements ObjectMapperWrapper {
 
     private final S3Client s3PbsService
-    private final LocalStackContainer localStackContainer
+    private final FlociContainer flociContainer
 
     static final def DEFAULT_ACCOUNT_DIR = 'account'
     static final def DEFAULT_IMPS_DIR = 'stored-impressions'
     static final def DEFAULT_REQUEST_DIR = 'stored-requests'
     static final def DEFAULT_RESPONSE_DIR = 'stored-responses'
 
-    S3Service(LocalStackContainer localStackContainer) {
-        this.localStackContainer = localStackContainer
+    S3Service(FlociContainer flociContainer) {
+        this.flociContainer = flociContainer
         s3PbsService = S3Client.builder()
-                .endpointOverride(localStackContainer.getEndpointOverride(LocalStackContainer.Service.S3))
+                .endpointOverride(URI.create(flociContainer.getEndpoint()))
                 .credentialsProvider(
                         StaticCredentialsProvider.create(
                                 AwsBasicCredentials.create(
-                                        localStackContainer.getAccessKey(),
-                                        localStackContainer.getSecretKey())))
-                .region(Region.of(localStackContainer.getRegion()))
+                                        flociContainer.getAccessKey(),
+                                        flociContainer.getSecretKey())))
+                .region(Region.of(flociContainer.getRegion()))
                 .build()
     }
 
     String getAccessKeyId() {
-        localStackContainer.accessKey
+        flociContainer.accessKey
     }
 
     String getSecretKeyId() {
-        localStackContainer.secretKey
+        flociContainer.secretKey
     }
 
     String getEndpoint() {
-        "http://${localStackContainer.getNetworkAliases().get(0)}:${localStackContainer.getExposedPorts().get(0)}"
+        "http://${flociContainer.getNetworkAliases().get(0)}:${flociContainer.getExposedPorts().get(0)}"
     }
 
     String getRegion() {
-        localStackContainer.region
+        flociContainer.region
     }
 
     void createBucket(String bucketName) {
