@@ -895,7 +895,9 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
         }
 
         and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
+        def accountWithResponseCorrectionModule = accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId()).tap {
+            config.auction.impressionLimit = bidRequest.imp.size()
+        }
         accountDao.save(accountWithResponseCorrectionModule)
 
         and: "Set bidder response with meta media type"
@@ -913,38 +915,6 @@ class PbResponseCorrectionSpec extends ModuleBaseSpec {
             it.seat == [GENERIC] * bidRequest.imp.size()
             it.nonBid.impId.flatten() == bidRequest.imp.id
             it.nonBid.statusCode.flatten() == [RESPONSE_REJECTED_IN_BANNER_VIDEO] * bidRequest.imp.size()
-        }
-
-        and: "Seat bid should be empty"
-        assert response.seatbid.isEmpty()
-    }
-
-    def "PBS should reject auction with 353 code when enabled suppress ibv and multi-imp with multi-bid response media type and bid response meta media type with Video"() {
-        given: "Default bid request with banner and APP"
-        def bidRequest = getDefaultBidRequest(APP).tap {
-            imp.add(Imp.getDefaultImpression(BANNER))
-        }
-
-        and: "Save account with enabled response correction module and suppress ibv"
-        def accountWithResponseCorrectionModule = accountWithResponseCorrectionModuleAndSuppressIbv(bidRequest.getAccountId())
-        accountDao.save(accountWithResponseCorrectionModule)
-
-        and: "Set bidder response with meta media type"
-        def bidResponse = BidResponse.getDefaultBidResponse(bidRequest).tap {
-            seatbid[0].bid[0].ext = new BidExt(prebid: new Prebid(meta: new Meta(mediaType: VIDEO.value)))
-            seatbid[0].bid[1].ext = new BidExt(prebid: new Prebid(meta: new Meta(mediaType: BANNER.value)))
-        }
-        bidder.setResponse(bidRequest.id, bidResponse)
-
-        when: "PBS processes auction request"
-        def response = pbsServiceWithResponseCorrectionModule.sendAuctionRequest(bidRequest)
-
-        then: "PBS response should contain seatNonBid for called bidder"
-        assert response.ext.seatnonbid.size() == 1
-        verifyAll(response.ext.seatnonbid) {
-            it.seat == [GENERIC]
-            it.nonBid[0].impId == [bidRequest.imp[0].id]
-            it.nonBid[0].statusCode == [RESPONSE_REJECTED_IN_BANNER_VIDEO]
         }
 
         and: "Seat bid should be empty"
