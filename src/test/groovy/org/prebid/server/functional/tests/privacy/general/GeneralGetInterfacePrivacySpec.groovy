@@ -107,6 +107,10 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         def bidderRequest = bidder.getBidderRequest(request.id)
         assert bidderRequest.user.consent == consentValue
 
+        and: "Bidder request shouldn't contain regs gpp and regs usPrivacy"
+        assert !bidderRequest.regs.gpp
+        assert !bidderRequest.regs.usPrivacy
+
         where:
         consentGeneralRequest <<
                 [
@@ -151,6 +155,9 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
             !it.gpp
             !it.gppSid
         }
+
+        and: "Shouldn't contain user consent"
+        assert !bidderRequest.user.consent
 
         where:
         consentGeneralRequest <<
@@ -197,6 +204,9 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         and: "Bidder request shouldn't contain regs.ext"
         assert bidderRequest.regs.ext == new RegsExt()
 
+        and: "Shouldn't contain user consent"
+        assert !bidderRequest.user.consent
+
         where:
         consentGeneralRequest <<
                 [
@@ -239,7 +249,7 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
         ]
     }
 
-    def "PBS should return an error when consentType is missing"() {
+    def "PBS should ignore consent params and not populate privacy regs when consentType is missing"() {
         given: "Default General get request"
         def accountId = PBSUtils.randomNumber.toString()
         def generalGetRequest = consentGeneralRequest.tap {

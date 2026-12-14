@@ -142,7 +142,7 @@ class GeneralGetInterfaceImpSpec extends BaseSpec {
         assert !response.ext?.errors
         assert !response.ext?.warnings
 
-        and: "Bidder request should contain only valid mimes from param"
+        and: "Bidder request should contain all mimes from param"
         def bidderRequest = bidder.getBidderRequest(request.id)
         assert bidderRequest.imp.size() == 1
         assert bidderRequest.imp.first.singleMediaTypeData.mimes == generalGetRequest.mimes

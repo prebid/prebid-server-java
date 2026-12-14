@@ -1743,7 +1743,7 @@ class ProfileSpec extends BaseSpec {
         }
     }
 
-    def "PBS should emit error and metrics when request profile called from imp level for profile general get parameter"() {
+    def "PBS should emit warning and metrics when request profile called from imp level for profile general get parameter"() {
         given: "Default profile in database"
         def accountId = PBSUtils.randomNumber as String
         def requestProfile = RequestProfile.getProfile(accountId)
@@ -1801,7 +1801,7 @@ class ProfileSpec extends BaseSpec {
         }
     }
 
-    def "PBS should emit error and metrics when imp profile called from request level for profile general get parameter"() {
+    def "PBS should emit warning and metrics when imp profile called from request level for profile general get parameter"() {
         given: "Default profile in database"
         def accountId = PBSUtils.randomNumber as String
         def impProfile = ImpProfile.getProfile(accountId)
@@ -1839,7 +1839,7 @@ class ProfileSpec extends BaseSpec {
         assert bidder.getBidderRequest(request.id).imp.banner == request.imp.banner
     }
 
-    def "PBS should emit error and metrics when request profile missing for profile general get parameter"() {
+    def "PBS should emit warning and metrics when request profile missing for profile general get parameter"() {
         given: "Default GeneralGetRequest"
         def requestProfile = PBSUtils.randomString
         def generalGetRequest = GetAuctionRequest.default.tap {
@@ -1902,7 +1902,7 @@ class ProfileSpec extends BaseSpec {
         null                    | [PBSUtils.randomString]
     }
 
-    def "PBS should emit error and metrics when imp profile missing for profile general get parameter"() {
+    def "PBS should emit warning and metrics when imp profile missing for profile general get parameter"() {
         given: "Default GeneralGetRequest"
         def impProfileId = PBSUtils.randomString
         def generalGetRequest = GetAuctionRequest.default.tap {
