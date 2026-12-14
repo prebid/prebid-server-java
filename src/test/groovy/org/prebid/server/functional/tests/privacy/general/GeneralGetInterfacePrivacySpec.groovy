@@ -273,8 +273,10 @@ class GeneralGetInterfacePrivacySpec extends PrivacyBaseSpec {
             !it.usPrivacy
             !it.gpp
             !it.gppSid
-            ext == new RegsExt()
         }
+
+        and: "Bidder request shouldn't contain regs.ext"
+        assert bidderRequest.regs.ext == new RegsExt()
 
         where:
         consentGeneralRequest << [
