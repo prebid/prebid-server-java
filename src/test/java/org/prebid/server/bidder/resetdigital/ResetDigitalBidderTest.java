@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 public class ResetDigitalBidderTest extends VertxTest {
 
-    private static final String ENDPOINT_URL = "https://test.endpoint.com";
+    private static final String ENDPOINT_URL = "https://test.endpoint.com/{pid}";
     private ResetDigitalBidder target;
 
     @BeforeEach
@@ -106,7 +106,7 @@ public class ResetDigitalBidderTest extends VertxTest {
         // then
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getUri)
-                .containsExactly("https://test.endpoint.com?pid=placementId123");
+                .containsExactly("https://test.endpoint.com/placementId123");
         assertThat(result.getErrors()).isEmpty();
     }
 
@@ -121,7 +121,7 @@ public class ResetDigitalBidderTest extends VertxTest {
                 .extracting(HttpRequest::getHeaders)
                 .flatExtracting(MultiMap::entries)
                 .extracting(Map.Entry::getKey, Map.Entry::getValue)
-                .containsOnlyOnce(tuple(HttpUtil.X_OPENRTB_VERSION_HEADER.toString(), "2.5"));
+                .containsOnlyOnce(tuple(HttpUtil.X_OPENRTB_VERSION_HEADER.toString(), "2.6"));
         assertThat(result.getErrors()).isEmpty();
     }
 
@@ -364,7 +364,7 @@ public class ResetDigitalBidderTest extends VertxTest {
                         .banner(Banner.builder().w(300).h(250).build())
                         .ext(jacksonMapper.mapper().createObjectNode()
                                 .set("bidder", jacksonMapper.mapper().createObjectNode()
-                                        .put("placement_id", "placementId123"))))
+                                        .put("pubId", "placementId123"))))
                 .build();
     }
 

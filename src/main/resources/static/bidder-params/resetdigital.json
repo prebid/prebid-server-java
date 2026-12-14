@@ -4,14 +4,14 @@
   "description": "A schema which validates params accepted by the ResetDigital adapter",
   "type": "object",
   "properties": {
-    "placement_id": {
+    "pubId": {
       "type": "string",
-      "description": "Placement ID provided by ResetDigital",
+      "description": "Publisher ID provided by ResetDigital",
       "minLength": 1
     }
   },
   "required": [
-    "placement_id"
+    "pubId"
   ],
   "additionalProperties": false
 }

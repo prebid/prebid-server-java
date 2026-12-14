@@ -9,7 +9,7 @@
       },
       "ext": {
         "resetdigital": {
-          "placement_id": "publisherTestID"
+          "pubId": "publisherTestID"
         }
       }
     }

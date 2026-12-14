@@ -12,7 +12,7 @@
       "ext": {
         "tid": "${json-unit.any-string}",
         "bidder": {
-          "placement_id": "publisherTestID"
+          "pubId": "publisherTestID"
         }
       }
     }

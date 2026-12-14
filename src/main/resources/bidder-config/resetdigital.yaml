@@ -1,6 +1,6 @@
 adapters:
   resetdigital:
-    endpoint: https://adsreq.resetdigital.co/RTB
+    endpoint: https://adsreq.resetdigital.co/{pid}
     meta-info:
       maintainer-email: biddersupport@resetdigital.co
       app-media-types:
@@ -12,9 +12,9 @@ adapters:
         - video
         - audio
       supported-vendors:
-      vendor-id: 1162
+      vendor-id: 0
     usersync:
       cookie-family-name: resetdigital
       redirect:
-        url: https://sync.resetdigital.co/usersync?gdpr={gdpr}&gdpr_consent={gdpr_consent}&us_privacy={us_privacy}&redirect={redirect_url}
-        uid-macro: '$UID'
+        url: https://sync.resetdigital.co/csync?pid=pbs&gdpr={gdpr}&gdpr_consent={gdpr_consent}&us_privacy={us_privacy}&redirect={redirect_url}
+        uid-macro: '$USER_ID'
