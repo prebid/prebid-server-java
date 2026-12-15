@@ -13,6 +13,7 @@ import org.prebid.server.functional.model.request.amp.AmpRequest
 import org.prebid.server.functional.model.request.auction.BidRequest
 import org.prebid.server.functional.model.request.cookiesync.CookieSyncRequest
 import org.prebid.server.functional.model.request.event.EventRequest
+import org.prebid.server.functional.model.request.get.GetAuctionRequest
 import org.prebid.server.functional.model.request.logging.httpinteraction.HttpInteractionRequest
 import org.prebid.server.functional.model.request.setuid.SetuidRequest
 import org.prebid.server.functional.model.request.vtrack.VtrackRequest
@@ -38,7 +39,6 @@ import org.slf4j.LoggerFactory
 
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 import static io.restassured.RestAssured.given
@@ -103,11 +103,11 @@ class PrebidServerService implements ObjectMapperWrapper {
         }
     }
 
-    AmpResponse sendAmpRequestWithAdditionalQueries(AmpRequest ampRequest, Map<String, Object> queries = [:]) {
-        def response = getAmp(ampRequest, [:], queries)
+    BidResponse sendGetAuctionRequest(GetAuctionRequest request, Map<String, String> headers = [:]) {
+        def response = getAuction(request, headers)
 
         checkResponseStatusCode(response)
-        decode(response.body.asString(), AmpResponse)
+        decode(response.body.asString(), BidResponse)
     }
 
     AmpResponse sendAmpRequest(AmpRequest ampRequest, Map<String, String> headers = [:]) {
@@ -359,18 +359,19 @@ class PrebidServerService implements ObjectMapperWrapper {
         requestSpecification.post(COOKIE_SYNC.value)
     }
 
-    private Response getAmp(AmpRequest ampRequest,
-                            Map<String, String> headers = [:],
-                            Map<String, Object> queries = [:]) {
+    private Response getAmp(AmpRequest ampRequest, Map<String, String> headers = [:]) {
         def map = toMap(ampRequest)
-
-        if (!queries.isEmpty()) {
-            map.putAll(queries)
-        }
 
         given(requestSpecification).headers(headers)
                 .queryParams(map)
                 .get(AMP.value)
+    }
+
+    private Response getAuction(GetAuctionRequest request, Map<String, String> headers = [:]) {
+        given(requestSpecification)
+                .headers(headers)
+                .queryParams(toMap(request))
+                .get(AUCTION.value)
     }
 
     private void checkResponseStatusCode(Response response, int statusCode = 200) {
