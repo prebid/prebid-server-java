@@ -57,6 +57,7 @@ public class ResetDigitalBidder implements Bidder<BidRequest> {
         final ExtImpResetDigital extImp;
         try {
             extImp = parseImpExt(imp);
+            validateImpExt(extImp);
         } catch (PreBidException e) {
             return Result.withError(BidderError.badInput(e.getMessage()));
         }
@@ -79,6 +80,12 @@ public class ResetDigitalBidder implements Bidder<BidRequest> {
             return mapper.mapper().convertValue(imp.getExt(), EXT_TYPE_REFERENCE).getBidder();
         } catch (IllegalArgumentException e) {
             throw new PreBidException("Error parsing resetDigitalExt from imp.ext: " + e.getMessage());
+        }
+    }
+
+    private static void validateImpExt(ExtImpResetDigital extImp) {
+        if (extImp == null || StringUtils.isBlank(extImp.getPubId())) {
+            throw new PreBidException("Missing required parameter: pubId");
         }
     }
 

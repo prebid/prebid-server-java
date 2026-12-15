@@ -8,10 +8,12 @@
       "type": "string",
       "description": "Publisher ID provided by ResetDigital",
       "minLength": 1
+    },
+    "placement_id": {
+      "type": "string",
+      "description": "Deprecated: accepted for backward compatibility but ignored",
+      "minLength": 0
     }
   },
-  "required": [
-    "pubId"
-  ],
   "additionalProperties": false
 }

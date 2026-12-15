@@ -152,6 +152,55 @@ public class ResetDigitalBidderTest extends VertxTest {
     }
 
     @Test
+    public void makeHttpRequestsShouldReturnErrorWhenPubIdIsAbsent() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
+                .ext(jacksonMapper.mapper().createObjectNode()
+                        .set("bidder", jacksonMapper.mapper().createObjectNode()
+                                .put("placement_id", "legacyPlacementId"))));
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+        // then
+        assertThat(result.getValue()).isEmpty();
+        assertThat(result.getErrors())
+                .containsExactly(BidderError.badInput("Missing required parameter: pubId"));
+    }
+
+    @Test
+    public void makeHttpRequestsShouldReturnErrorWhenPubIdIsBlank() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
+                .ext(jacksonMapper.mapper().createObjectNode()
+                        .set("bidder", jacksonMapper.mapper().createObjectNode()
+                                .put("pubId", "   "))));
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+        // then
+        assertThat(result.getValue()).isEmpty();
+        assertThat(result.getErrors())
+                .containsExactly(BidderError.badInput("Missing required parameter: pubId"));
+    }
+
+    @Test
+    public void makeHttpRequestsShouldIgnorePlacementIdWhenPresent() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
+                .ext(jacksonMapper.mapper().createObjectNode()
+                        .set("bidder", jacksonMapper.mapper().createObjectNode()
+                                .put("pubId", "pubId123")
+                                .put("placement_id", "legacyPlacementId"))));
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .allSatisfy(httpRequest -> {
+                    assertThat(httpRequest.getUri()).isEqualTo("https://test.endpoint.com/pubId123");
+                    assertThat(httpRequest.getPayload().getImp().getFirst().getTagid()).isEqualTo("pubId123");
+                });
+    }
+
+    @Test
     public void makeBidsShouldReturnErrorIfResponseBodyCouldNotBeParsed() {
         // given
         final BidderCall<BidRequest> httpCall = givenHttpCall(givenBidRequest(identity()), "invalid");

@@ -8,4 +8,6 @@ public class ExtImpResetDigital {
 
     @JsonProperty("pubId")
     String pubId;
+
+    String placementId;
 }
