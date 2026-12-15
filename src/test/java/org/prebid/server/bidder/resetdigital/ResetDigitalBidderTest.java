@@ -152,7 +152,7 @@ public class ResetDigitalBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestsShouldReturnErrorWhenPubIdIsAbsent() {
+    public void makeHttpRequestsShouldSendRequestWhenPubIdIsAbsent() {
         // given
         final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
                 .ext(jacksonMapper.mapper().createObjectNode()
@@ -161,13 +161,14 @@ public class ResetDigitalBidderTest extends VertxTest {
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
         // then
-        assertThat(result.getValue()).isEmpty();
-        assertThat(result.getErrors())
-                .containsExactly(BidderError.badInput("Missing required parameter: pubId"));
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .extracting(HttpRequest::getUri)
+                .containsExactly("https://test.endpoint.com/");
     }
 
     @Test
-    public void makeHttpRequestsShouldReturnErrorWhenPubIdIsBlank() {
+    public void makeHttpRequestsShouldSendRequestWhenPubIdIsBlank() {
         // given
         final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
                 .ext(jacksonMapper.mapper().createObjectNode()
@@ -176,9 +177,10 @@ public class ResetDigitalBidderTest extends VertxTest {
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
         // then
-        assertThat(result.getValue()).isEmpty();
-        assertThat(result.getErrors())
-                .containsExactly(BidderError.badInput("Missing required parameter: pubId"));
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .extracting(HttpRequest::getUri)
+                .containsExactly("https://test.endpoint.com/");
     }
 
     @Test
