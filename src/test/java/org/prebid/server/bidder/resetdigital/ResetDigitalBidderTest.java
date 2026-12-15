@@ -152,12 +152,47 @@ public class ResetDigitalBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestsShouldSendRequestWhenPubIdIsAbsent() {
+    public void makeHttpRequestsShouldFallBackToPlacementIdWhenPubIdIsAbsent() {
         // given
         final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
                 .ext(jacksonMapper.mapper().createObjectNode()
                         .set("bidder", jacksonMapper.mapper().createObjectNode()
                                 .put("placement_id", "legacyPlacementId"))));
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .allSatisfy(httpRequest -> {
+                    assertThat(httpRequest.getUri()).isEqualTo("https://test.endpoint.com/legacyPlacementId");
+                    assertThat(httpRequest.getPayload().getImp().getFirst().getTagid())
+                            .isEqualTo("legacyPlacementId");
+                });
+    }
+
+    @Test
+    public void makeHttpRequestsShouldFallBackToPlacementIdWhenPubIdIsBlank() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
+                .ext(jacksonMapper.mapper().createObjectNode()
+                        .set("bidder", jacksonMapper.mapper().createObjectNode()
+                                .put("pubId", "   ")
+                                .put("placement_id", "legacyPlacementId"))));
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .extracting(HttpRequest::getUri)
+                .containsExactly("https://test.endpoint.com/legacyPlacementId");
+    }
+
+    @Test
+    public void makeHttpRequestsShouldSendRequestWhenPubIdAndPlacementIdAreAbsent() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
+                .ext(jacksonMapper.mapper().createObjectNode()
+                        .set("bidder", jacksonMapper.mapper().createObjectNode())));
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
         // then
@@ -184,7 +219,7 @@ public class ResetDigitalBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestsShouldIgnorePlacementIdWhenPresent() {
+    public void makeHttpRequestsShouldPreferPubIdOverPlacementId() {
         // given
         final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
                 .ext(jacksonMapper.mapper().createObjectNode()

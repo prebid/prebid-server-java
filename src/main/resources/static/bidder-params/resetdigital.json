@@ -11,7 +11,7 @@
     },
     "placement_id": {
       "type": "string",
-      "description": "Deprecated: accepted for backward compatibility but ignored",
+      "description": "Deprecated: use pubId. Used only when pubId is not provided",
       "minLength": 0
     }
   },

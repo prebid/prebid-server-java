@@ -61,12 +61,13 @@ public class ResetDigitalBidder implements Bidder<BidRequest> {
             return Result.withError(BidderError.badInput(e.getMessage()));
         }
 
-        final Imp modifiedImp = modifyImp(imp, extImp);
+        final String pubId = StringUtils.firstNonBlank(extImp.getPubId(), extImp.getPlacementId());
+        final Imp modifiedImp = modifyImp(imp, pubId);
         final BidRequest outgoingRequest = request.toBuilder()
                 .imp(Collections.singletonList(modifiedImp))
                 .build();
         final String uri = endpointUrl
-                .replaceMacro("pid", StringUtils.stripToEmpty(extImp.getPubId()))
+                .replaceMacro("pid", StringUtils.stripToEmpty(pubId))
                 .expand();
         final MultiMap headers = HttpUtil.headers()
                 .add(HttpUtil.X_OPENRTB_VERSION_HEADER, "2.6");
@@ -82,9 +83,9 @@ public class ResetDigitalBidder implements Bidder<BidRequest> {
         }
     }
 
-    private static Imp modifyImp(Imp imp, ExtImpResetDigital extImp) {
+    private static Imp modifyImp(Imp imp, String pubId) {
         return StringUtils.isBlank(imp.getTagid())
-                ? imp.toBuilder().tagid(extImp.getPubId()).build()
+                ? imp.toBuilder().tagid(pubId).build()
                 : imp;
     }
 
