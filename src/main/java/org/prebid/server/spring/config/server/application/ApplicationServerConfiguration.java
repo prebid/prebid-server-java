@@ -23,7 +23,8 @@ import org.prebid.server.auction.gpp.SetuidGppService;
 import org.prebid.server.auction.privacy.contextfactory.CookieSyncPrivacyContextFactory;
 import org.prebid.server.auction.privacy.contextfactory.SetuidPrivacyContextFactory;
 import org.prebid.server.auction.requestfactory.AmpRequestFactory;
-import org.prebid.server.auction.requestfactory.AuctionRequestFactory;
+import org.prebid.server.auction.requestfactory.GetAuctionRequestFactory;
+import org.prebid.server.auction.requestfactory.PostAuctionRequestFactory;
 import org.prebid.server.auction.requestfactory.VideoRequestFactory;
 import org.prebid.server.bidder.BidderCatalog;
 import org.prebid.server.cache.CoreCacheService;
@@ -48,7 +49,8 @@ import org.prebid.server.handler.info.filters.BaseOnlyBidderInfoFilterStrategy;
 import org.prebid.server.handler.info.filters.BidderInfoFilterStrategy;
 import org.prebid.server.handler.info.filters.EnabledOnlyBidderInfoFilterStrategy;
 import org.prebid.server.handler.openrtb2.AmpHandler;
-import org.prebid.server.handler.openrtb2.AuctionHandler;
+import org.prebid.server.handler.openrtb2.GetAuctionHandler;
+import org.prebid.server.handler.openrtb2.PostAuctionHandler;
 import org.prebid.server.handler.openrtb2.VideoHandler;
 import org.prebid.server.health.HealthChecker;
 import org.prebid.server.health.PeriodicHealthChecker;
@@ -71,6 +73,7 @@ import org.prebid.server.vertx.verticles.server.ServerVerticle;
 import org.prebid.server.vertx.verticles.server.application.ApplicationResource;
 import org.prebid.server.vertx.verticles.server.application.DeprecatedResource;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -215,10 +218,10 @@ public class ApplicationServerConfiguration {
     }
 
     @Bean
-    AuctionHandler openrtbAuctionHandler(
+    PostAuctionHandler openrtbAuctionHandler(
             ExchangeService exchangeService,
             SkippedAuctionService skippedAuctionService,
-            AuctionRequestFactory auctionRequestFactory,
+            PostAuctionRequestFactory postAuctionRequestFactory,
             AnalyticsReporterDelegator analyticsReporter,
             Metrics metrics,
             HooksMetricsService hooksMetricsService,
@@ -228,9 +231,9 @@ public class ApplicationServerConfiguration {
             HookStageExecutor hookStageExecutor,
             JacksonMapper mapper) {
 
-        return new AuctionHandler(
+        return new PostAuctionHandler(
                 logSamplingRate,
-                auctionRequestFactory,
+                postAuctionRequestFactory,
                 exchangeService,
                 skippedAuctionService,
                 analyticsReporter,
@@ -274,6 +277,35 @@ public class ApplicationServerConfiguration {
                 hookStageExecutor,
                 mapper,
                 logSamplingRate);
+    }
+
+    @Bean
+    GetAuctionHandler getAuctionHandler(
+            ExchangeService exchangeService,
+            SkippedAuctionService skippedAuctionService,
+            GetAuctionRequestFactory getAuctionRequestFactory,
+            AnalyticsReporterDelegator analyticsReporter,
+            Metrics metrics,
+            HooksMetricsService hooksMetricsService,
+            Clock clock,
+            HttpInteractionLogger httpInteractionLogger,
+            PrebidVersionProvider prebidVersionProvider,
+            HookStageExecutor hookStageExecutor,
+            JacksonMapper mapper) {
+
+        return new GetAuctionHandler(
+                logSamplingRate,
+                getAuctionRequestFactory,
+                exchangeService,
+                skippedAuctionService,
+                analyticsReporter,
+                metrics,
+                hooksMetricsService,
+                clock,
+                httpInteractionLogger,
+                prebidVersionProvider,
+                hookStageExecutor,
+                mapper);
     }
 
     @Bean
@@ -387,6 +419,7 @@ public class ApplicationServerConfiguration {
     }
 
     @Bean
+    @ConditionalOnBooleanProperty(prefix = "vtrack", name = "enabled", matchIfMissing = true)
     PostVtrackHandler postVtrackHandler(
             @Value("${vtrack.default-timeout-ms}") int defaultTimeoutMs,
             @Value("${vtrack.allow-unknown-bidder}") boolean allowUnknownBidder,

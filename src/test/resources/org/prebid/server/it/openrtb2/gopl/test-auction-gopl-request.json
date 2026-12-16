@@ -1,0 +1,30 @@
+{
+  "id": "request_id",
+  "imp": [
+    {
+      "id": "anyId",
+      "tagid": "tagid",
+      "banner": {
+        "format": [
+          {
+            "w": 120,
+            "h": 600
+          }
+        ],
+        "w": 300,
+        "h": 250
+      },
+      "ext": {
+        "gopl": {
+          "siteId": "siteId",
+          "id": "anyId",
+          "test": 1
+        }
+      }
+    }
+  ],
+  "tmax": 5000,
+  "regs": {
+    "gdpr": 0
+  }
+}

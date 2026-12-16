@@ -61,13 +61,20 @@ public class ResetDigitalBidder implements Bidder<BidRequest> {
             return Result.withError(BidderError.badInput(e.getMessage()));
         }
 
-        final Imp modifiedImp = modifyImp(imp, extImp);
+        final String pubId = StringUtils.firstNonBlank(extImp.getPubId(), extImp.getPlacementId());
+        if (pubId == null) {
+            return Result.withError(BidderError.badInput("Missing required parameter pubId"));
+        }
+
+        final Imp modifiedImp = modifyImp(imp, pubId);
         final BidRequest outgoingRequest = request.toBuilder()
                 .imp(Collections.singletonList(modifiedImp))
                 .build();
-        final String uri = endpointUrl.addQueryParam("pid", StringUtils.stripToEmpty(extImp.getPlacementId())).expand();
+        final String uri = endpointUrl
+                .replaceMacro("publisherId", StringUtils.stripToEmpty(pubId))
+                .expand();
         final MultiMap headers = HttpUtil.headers()
-                .add(HttpUtil.X_OPENRTB_VERSION_HEADER, "2.5");
+                .add(HttpUtil.X_OPENRTB_VERSION_HEADER, "2.6");
 
         return Result.withValue(BidderUtil.defaultRequest(outgoingRequest, headers, uri, mapper));
     }
@@ -80,9 +87,9 @@ public class ResetDigitalBidder implements Bidder<BidRequest> {
         }
     }
 
-    private static Imp modifyImp(Imp imp, ExtImpResetDigital extImp) {
+    private static Imp modifyImp(Imp imp, String pubId) {
         return StringUtils.isBlank(imp.getTagid())
-                ? imp.toBuilder().tagid(extImp.getPlacementId()).build()
+                ? imp.toBuilder().tagid(pubId).build()
                 : imp;
     }
 
@@ -147,7 +154,6 @@ public class ResetDigitalBidder implements Bidder<BidRequest> {
             case 1 -> BidType.banner;
             case 2 -> BidType.video;
             case 3 -> BidType.audio;
-            case 4 -> BidType.xNative;
             case null -> null;
             default -> throw new PreBidException("Unsupported MType: " + mtype);
         };
@@ -162,8 +168,6 @@ public class ResetDigitalBidder implements Bidder<BidRequest> {
             return BidType.video;
         } else if (imp.getAudio() != null) {
             return BidType.audio;
-        } else if (imp.getXNative() != null) {
-            return BidType.xNative;
         }
         return BidType.banner;
     }
