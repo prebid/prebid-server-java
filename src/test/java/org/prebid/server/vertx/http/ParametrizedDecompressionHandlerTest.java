@@ -93,6 +93,36 @@ public class ParametrizedDecompressionHandlerTest {
     }
 
     @Test
+    public void handleShouldPassRequestToNextHandlerWhenGzipIsSetAndBodyIsAbsent() {
+        // given
+        given(request.getParam(eq("gzip"))).willReturn("1");
+        given(requestBody.buffer()).willReturn(null);
+
+        // when
+        target.handle(routingContext);
+
+        // then
+        verify(routingContext).next();
+        verify(routingContext, times(0)).setBody(any());
+        verify(response, times(0)).setStatusCode(anyInt());
+    }
+
+    @Test
+    public void handleShouldPassRequestToNextHandlerWhenGzipIsSetAndBodyIsEmpty() {
+        // given
+        given(request.getParam(eq("gzip"))).willReturn("1");
+        given(requestBody.buffer()).willReturn(Buffer.buffer());
+
+        // when
+        target.handle(routingContext);
+
+        // then
+        verify(routingContext).next();
+        verify(routingContext, times(0)).setBody(any());
+        verify(response, times(0)).setStatusCode(anyInt());
+    }
+
+    @Test
     public void handleShouldRespondWithBadRequestWhenCompressedBodyIsCorrupted() {
         // given
         final byte[] body = new byte[]{1, 2, 3, 4};
