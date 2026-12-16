@@ -1,6 +1,6 @@
 adapters:
   resetdigital:
-    endpoint: https://adsreq.resetdigital.co/{pid}
+    endpoint: https://adsreq.resetdigital.co/{publisherId}
     ortb-version: "2.6"
     meta-info:
       maintainer-email: biddersupport@resetdigital.co

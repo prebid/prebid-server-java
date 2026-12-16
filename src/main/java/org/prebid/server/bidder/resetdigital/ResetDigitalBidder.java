@@ -67,7 +67,7 @@ public class ResetDigitalBidder implements Bidder<BidRequest> {
                 .imp(Collections.singletonList(modifiedImp))
                 .build();
         final String uri = endpointUrl
-                .replaceMacro("pid", StringUtils.stripToEmpty(pubId))
+                .replaceMacro("publisherId", StringUtils.stripToEmpty(pubId))
                 .expand();
         final MultiMap headers = HttpUtil.headers()
                 .add(HttpUtil.X_OPENRTB_VERSION_HEADER, "2.6");

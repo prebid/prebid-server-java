@@ -50,7 +50,6 @@ public class BidderParamValidatorTest extends VertxTest {
     private static final String BEACHFRONT = "beachfront";
     private static final String VISX = "visx";
     private static final String ADRINO = "adrino";
-    private static final String RESETDIGITAL = "resetdigital";
 
     @Mock(strictness = LENIENT)
     private BidderCatalog bidderCatalog;
@@ -70,8 +69,7 @@ public class BidderParamValidatorTest extends VertxTest {
                 EPLANNING,
                 BEACHFRONT,
                 VISX,
-                ADRINO,
-                RESETDIGITAL)));
+                ADRINO)));
         given(bidderCatalog.bidderInfoByName(anyString())).willReturn(givenBidderInfo());
         given(bidderCatalog.bidderInfoByName(eq(APPNEXUS_ALIAS))).willReturn(givenBidderInfo(APPNEXUS));
 
@@ -399,56 +397,6 @@ public class BidderParamValidatorTest extends VertxTest {
 
         // then
         assertThat(messages.size()).isEqualTo(1);
-    }
-
-    @Test
-    public void validateShouldNotReturnValidationMessagesWhenResetDigitalPlacementIdIsAbsent() {
-        // given
-        final JsonNode node = mapper.createObjectNode().put("pubId", "pubId123");
-
-        // when
-        final Set<String> messages = bidderParamValidator.validate(RESETDIGITAL, node);
-
-        // then
-        assertThat(messages).isEmpty();
-    }
-
-    @Test
-    public void validateShouldNotReturnValidationMessagesWhenResetDigitalPlacementIdIsPresent() {
-        // given
-        final JsonNode node = mapper.createObjectNode()
-                .put("pubId", "pubId123")
-                .put("placement_id", "legacyPlacementId");
-
-        // when
-        final Set<String> messages = bidderParamValidator.validate(RESETDIGITAL, node);
-
-        // then
-        assertThat(messages).isEmpty();
-    }
-
-    @Test
-    public void validateShouldNotReturnValidationMessagesWhenResetDigitalPubIdIsAbsent() {
-        // given
-        final JsonNode node = mapper.createObjectNode().put("placement_id", "legacyPlacementId");
-
-        // when
-        final Set<String> messages = bidderParamValidator.validate(RESETDIGITAL, node);
-
-        // then
-        assertThat(messages).isEmpty();
-    }
-
-    @Test
-    public void validateShouldNotReturnValidationMessagesWhenResetDigitalParamsAreEmpty() {
-        // given
-        final JsonNode node = mapper.createObjectNode();
-
-        // when
-        final Set<String> messages = bidderParamValidator.validate(RESETDIGITAL, node);
-
-        // then
-        assertThat(messages).isEmpty();
     }
 
     private static BidderInfo givenBidderInfo(String aliasOf) {

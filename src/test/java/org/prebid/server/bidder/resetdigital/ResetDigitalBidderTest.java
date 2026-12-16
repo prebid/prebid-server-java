@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 public class ResetDigitalBidderTest extends VertxTest {
 
-    private static final String ENDPOINT_URL = "https://test.endpoint.com/{pid}";
+    private static final String ENDPOINT_URL = "https://test.endpoint.com/{publisherId}";
     private ResetDigitalBidder target;
 
     @BeforeEach
