@@ -188,7 +188,7 @@ public class ResetDigitalBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestsShouldSendRequestWhenPubIdAndPlacementIdAreAbsent() {
+    public void makeHttpRequestsShouldReturnErrorWhenPubIdAndPlacementIdAreAbsent() {
         // given
         final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
                 .ext(jacksonMapper.mapper().createObjectNode()
@@ -196,14 +196,13 @@ public class ResetDigitalBidderTest extends VertxTest {
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
         // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue()).hasSize(1)
-                .extracting(HttpRequest::getUri)
-                .containsExactly("https://test.endpoint.com/");
+        assertThat(result.getValue()).isEmpty();
+        assertThat(result.getErrors())
+                .containsExactly(BidderError.badInput("Missing required parameter pubId"));
     }
 
     @Test
-    public void makeHttpRequestsShouldSendRequestWhenPubIdIsBlank() {
+    public void makeHttpRequestsShouldReturnErrorWhenPubIdIsBlankAndPlacementIdIsAbsent() {
         // given
         final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
                 .ext(jacksonMapper.mapper().createObjectNode()
@@ -212,10 +211,25 @@ public class ResetDigitalBidderTest extends VertxTest {
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
         // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue()).hasSize(1)
-                .extracting(HttpRequest::getUri)
-                .containsExactly("https://test.endpoint.com/");
+        assertThat(result.getValue()).isEmpty();
+        assertThat(result.getErrors())
+                .containsExactly(BidderError.badInput("Missing required parameter pubId"));
+    }
+
+    @Test
+    public void makeHttpRequestsShouldReturnErrorWhenPubIdAndPlacementIdAreBlank() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
+                .ext(jacksonMapper.mapper().createObjectNode()
+                        .set("bidder", jacksonMapper.mapper().createObjectNode()
+                                .put("pubId", " ")
+                                .put("placement_id", ""))));
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+        // then
+        assertThat(result.getValue()).isEmpty();
+        assertThat(result.getErrors())
+                .containsExactly(BidderError.badInput("Missing required parameter pubId"));
     }
 
     @Test

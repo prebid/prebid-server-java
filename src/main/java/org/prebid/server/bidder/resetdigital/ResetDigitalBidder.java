@@ -62,6 +62,10 @@ public class ResetDigitalBidder implements Bidder<BidRequest> {
         }
 
         final String pubId = StringUtils.firstNonBlank(extImp.getPubId(), extImp.getPlacementId());
+        if (pubId == null) {
+            return Result.withError(BidderError.badInput("Missing required parameter pubId"));
+        }
+
         final Imp modifiedImp = modifyImp(imp, pubId);
         final BidRequest outgoingRequest = request.toBuilder()
                 .imp(Collections.singletonList(modifiedImp))
