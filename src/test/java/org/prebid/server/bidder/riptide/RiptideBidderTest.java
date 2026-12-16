@@ -36,10 +36,10 @@ import org.prebid.server.util.HttpUtil;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 import static java.util.Collections.singletonList;
-import static java.util.function.Function.identity;
+import static java.util.function.UnaryOperator.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.tuple;
@@ -375,19 +375,19 @@ public class RiptideBidderTest extends VertxTest {
     }
 
     private static BidRequest givenBidRequest(
-            Function<Imp.ImpBuilder, Imp.ImpBuilder> impCustomizer,
-            Function<BidRequest.BidRequestBuilder, BidRequest.BidRequestBuilder> requestCustomizer) {
+            UnaryOperator<Imp.ImpBuilder> impCustomizer,
+            UnaryOperator<BidRequest.BidRequestBuilder> requestCustomizer) {
 
         return requestCustomizer.apply(BidRequest.builder()
                         .imp(singletonList(givenImp(impCustomizer, ExtImpRiptide.of("pub1", "tag-1", null)))))
                 .build();
     }
 
-    private static BidRequest givenBidRequest(Function<Imp.ImpBuilder, Imp.ImpBuilder> impCustomizer) {
+    private static BidRequest givenBidRequest(UnaryOperator<Imp.ImpBuilder> impCustomizer) {
         return givenBidRequest(impCustomizer, identity());
     }
 
-    private static Imp givenImp(Function<Imp.ImpBuilder, Imp.ImpBuilder> impCustomizer, ExtImpRiptide params) {
+    private static Imp givenImp(UnaryOperator<Imp.ImpBuilder> impCustomizer, ExtImpRiptide params) {
         return impCustomizer.apply(Imp.builder()
                         .id("imp-1")
                         .banner(Banner.builder().w(300).h(250).build())
@@ -399,9 +399,8 @@ public class RiptideBidderTest extends VertxTest {
         return mapper.valueToTree(ExtPrebid.of(null, params));
     }
 
-    private static Bid givenBid(Function<Bid.BidBuilder, Bid.BidBuilder> bidCustomizer) {
-        return bidCustomizer.apply(Bid.builder().id("bid-1").impid("imp-1").price(BigDecimal.ONE).adm("<div/>"))
-                .build();
+    private static Bid givenBid(UnaryOperator<Bid.BidBuilder> customizer) {
+        return customizer.apply(Bid.builder().id("bid-1").impid("imp-1").price(BigDecimal.ONE).adm("<div/>")).build();
     }
 
     private static String givenBidResponse(Bid... bids) throws JsonProcessingException {
