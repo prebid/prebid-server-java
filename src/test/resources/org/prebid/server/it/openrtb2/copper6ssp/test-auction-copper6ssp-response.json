@@ -6,22 +6,21 @@
         {
           "id": "bid_id",
           "impid": "imp_id",
-          "exp": 1500,
-          "price": 1.25,
-          "adm": "adm001",
-          "crid": "crid",
-          "w": 800,
-          "h": 600,
+          "exp": 300,
+          "price": 0.01,
+          "adid": "2068416",
+          "cid": "8048",
+          "crid": "24080",
+          "mtype": 1,
           "ext": {
             "prebid": {
-              "type": "video",
+              "type": "banner",
               "meta": {
                 "adaptercode": "copper6ssp"
               }
             },
-            "origbidcpm": 1.25
-          },
-          "mtype": 2
+            "origbidcpm": 0.01
+          }
         }
       ],
       "seat": "copper6ssp",

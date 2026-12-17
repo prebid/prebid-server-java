@@ -4,17 +4,16 @@
     {
       "bid": [
         {
+          "crid": "24080",
+          "adid": "2068416",
+          "price": 0.01,
           "id": "bid_id",
           "impid": "imp_id",
-          "price": 1.25,
-          "crid": "crid",
-          "adm": "adm001",
-          "h": 600,
-          "w": 800,
-          "mtype": 2
+          "cid": "8048",
+          "mtype": 1
         }
-      ]
+      ],
+      "type": "banner"
     }
-  ],
-  "bidid": "bid001"
+  ]
 }

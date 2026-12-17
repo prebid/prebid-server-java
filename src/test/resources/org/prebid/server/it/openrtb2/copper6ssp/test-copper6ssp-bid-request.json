@@ -4,17 +4,14 @@
     {
       "id": "imp_id",
       "secure": 1,
-      "video": {
-        "mimes": [
-          "video/mp4"
-        ],
-        "w": 800,
-        "h": 600
+      "banner": {
+        "w": 300,
+        "h": 250
       },
       "ext": {
+        "tid": "${json-unit.any-string}",
         "bidder": {
-          "type": "network",
-          "endpointId": "test"
+          "cId": "connectionId"
         }
       }
     }
@@ -42,9 +39,7 @@
     "USD"
   ],
   "regs": {
-    "ext": {
-      "gdpr": 0
-    }
+    "gdpr": 0
   },
   "ext": {
     "prebid": {

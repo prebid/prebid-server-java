@@ -23,6 +23,16 @@ adapters:
           iframe:
             url: https://sync.tagoras.io/api/user/html/6819bdc3e6bb44545c55f843?pbs=true&gdpr={gdpr}&gdpr_consent={gdpr_consent}&us_privacy={us_privacy}&redirect={redirect_url}&gpp={gpp}&gpp_sid={gpp_sid}
             uid-macro: '${userId}'
+      copper6ssp:
+        endpoint: https://bidder.copper6.com/openrtb/
+        meta-info:
+          maintainer-email: operations@copper6.com
+          vendor-id: 1356
+        usersync:
+          cookie-family-name: copper6ssp
+          iframe:
+            url: https://sync.copper6.com/api/user/html/6a1ed92d2dc11401c64d1da4?pbs=true&gdpr={gdpr}&gdpr_consent={gdpr_consent}&us_privacy={us_privacy}&redirect={redirect_url}&gpp={gpp}&gpp_sid={gpp_sid}
+            uid-macro: '${userId}'
     endpoint-compression: gzip
     ortb-version: "2.6"
     meta-info:
