@@ -1,16 +1,14 @@
 package org.prebid.server.functional.testcontainers
 
+import io.floci.testcontainers.FlociContainer
 import org.prebid.server.functional.testcontainers.container.NetworkServiceContainer
 import org.prebid.server.functional.util.SystemProperties
 import org.testcontainers.containers.InfluxDBContainer
 import org.testcontainers.containers.MySQLContainer
 import org.testcontainers.containers.Network
-import org.testcontainers.containers.localstack.LocalStackContainer
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.lifecycle.Startables
 import org.testcontainers.utility.DockerImageName
-
-import static org.testcontainers.containers.localstack.LocalStackContainer.Service.S3
 
 class Dependencies {
 
@@ -44,20 +42,19 @@ class Dependencies {
     static final NetworkServiceContainer networkServiceContainer = new NetworkServiceContainer()
             .withNetwork(network)
 
-    static LocalStackContainer localStackContainer
+    static FlociContainer flociContainer
 
     static void start() {
         if (IS_LAUNCH_CONTAINERS) {
-            localStackContainer = new LocalStackContainer(DockerImageName.parse("localstack/localstack:s3-community-archive"))
+            flociContainer = new FlociContainer(DockerImageName.parse("floci/floci:2.6.0"))
                     .withNetwork(network)
-                    .withServices(S3)
-            Startables.deepStart([networkServiceContainer, mysqlContainer, localStackContainer, influxdbContainer]).join()
+            Startables.deepStart([networkServiceContainer, mysqlContainer, flociContainer, influxdbContainer]).join()
         }
     }
 
     static void stop() {
         if (IS_LAUNCH_CONTAINERS) {
-            [networkServiceContainer, mysqlContainer, localStackContainer, influxdbContainer]
+            [networkServiceContainer, mysqlContainer, flociContainer, influxdbContainer]
                     .parallelStream()
                     .forEach({ it.stop() })
         }

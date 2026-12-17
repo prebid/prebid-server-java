@@ -12,7 +12,7 @@ class StorageBaseSpec extends BaseSpec {
     protected static final String INVALID_FILE_BODY = 'INVALID'
     protected static final String DEFAULT_BUCKET = PBSUtils.randomString.toLowerCase()
 
-    protected static final S3Service s3Service = new S3Service(Dependencies.localStackContainer)
+    protected static final S3Service s3Service = new S3Service(Dependencies.flociContainer)
 
     def setupSpec() {
         s3Service.createBucket(DEFAULT_BUCKET)
