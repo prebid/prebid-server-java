@@ -303,6 +303,22 @@ public class TappxBidderTest extends VertxTest {
                 .containsExactly(BidderBid.of(Bid.builder().impid("123").build(), banner, "USD"));
     }
 
+    @Test
+    public void makeBidsShouldSkipNullBidListsAndPreserveOtherSeats() {
+        final BidRequest request = BidRequest.builder()
+                .imp(singletonList(Imp.builder().id("123").build())).build();
+        final String response = """
+                {"cur":"USD","seatbid":[null,{"seat":"empty","bid":null},
+                  {"seat":"source","bid":[{"impid":"123"}]}]}
+                """;
+
+        final Result<List<BidderBid>> result = target.makeBids(givenHttpCall(request, response), null);
+
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).containsExactly(
+                BidderBid.of("source", Bid.builder().impid("123").build(), banner, "USD"));
+    }
+
     private static Imp givenImp(Function<Imp.ImpBuilder, Imp.ImpBuilder> impCustomizer) {
         return impCustomizer.apply(Imp.builder()
                 .id("123")

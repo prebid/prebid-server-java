@@ -222,7 +222,7 @@ public class Peak226Bidder implements Bidder<BidRequest> {
 
             for (ObjectNode bid : seatBid.getBid()) {
                 try {
-                    bidderBids.add(createBidderBid(bid, bidResponse.getCur()));
+                    bidderBids.add(BidderBid.of(seatBid.getSeat(), createBidderBid(bid, bidResponse.getCur())));
                 } catch (PreBidException e) {
                     errors.add(BidderError.badServerResponse(e.getMessage()));
                 }

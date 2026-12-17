@@ -449,7 +449,7 @@ public class SellwildBidderTest extends VertxTest {
         // then
         assertThat(result.getErrors()).isEmpty();
         assertThat(result.getValue())
-                .containsExactly(BidderBid.of(givenBid("bid1", "123", 1), BidType.banner, "EUR"));
+                .containsExactly(BidderBid.of("sellwild", givenBid("bid1", "123", 1), BidType.banner, "EUR"));
     }
 
     private static BidRequest givenBidRequest(Imp... imps) {

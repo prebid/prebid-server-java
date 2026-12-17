@@ -218,8 +218,8 @@ public class RelevantDigitalBidder implements Bidder<BidRequest> {
         }
         return bidResponse.getSeatbid()
                 .stream()
-                .flatMap(seatBid -> Optional.ofNullable(seatBid.getBid()).orElse(List.of()).stream())
-                .map(bid -> makeBid(bid, bidResponse.getCur(), errors))
+                .flatMap(seatBid -> Optional.ofNullable(seatBid.getBid()).orElse(List.of()).stream()
+                        .map(bid -> BidderBid.of(seatBid.getSeat(), makeBid(bid, bidResponse.getCur(), errors))))
                 .filter(Objects::nonNull)
                 .toList();
     }

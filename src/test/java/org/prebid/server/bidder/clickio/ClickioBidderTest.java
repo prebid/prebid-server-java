@@ -179,6 +179,24 @@ public class ClickioBidderTest extends VertxTest {
     }
 
     @Test
+    public void makeBidsShouldPreserveEachOriginalSeat() throws JsonProcessingException {
+        final Bid firstBid = Bid.builder().id("bid-1").impid("imp-1").build();
+        final Bid secondBid = Bid.builder().id("bid-2").impid("imp-1").build();
+        final BidResponse response = BidResponse.builder().cur("USD").seatbid(asList(
+                SeatBid.builder().seat("seat-1").bid(singletonList(firstBid)).build(),
+                SeatBid.builder().seat("seat-2").bid(singletonList(secondBid)).build(),
+                SeatBid.builder().seat("empty").build())).build();
+
+        final Result<List<BidderBid>> result = target.makeBids(
+                givenHttpCall(mapper.writeValueAsString(response)), givenBidRequest(givenImp(identity())));
+
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).containsExactly(
+                BidderBid.of("seat-1", firstBid, banner, "USD"),
+                BidderBid.of("seat-2", secondBid, banner, "USD"));
+    }
+
+    @Test
     public void makeBidsShouldMapBidsToImpsById() throws JsonProcessingException {
         // given
         final BidRequest bidRequest = givenBidRequest(

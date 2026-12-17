@@ -254,7 +254,7 @@ public class ScaliburBidder implements Bidder<BidRequest> {
 
             for (Bid bid : seatBid.getBid()) {
                 try {
-                    bidderBids.add(createBidderBid(bid, bidRequest, bidResponse));
+                    bidderBids.add(BidderBid.of(seatBid.getSeat(), createBidderBid(bid, bidRequest, bidResponse)));
                 } catch (PreBidException e) {
                     errors.add(BidderError.badServerResponse(e.getMessage()));
                 }
