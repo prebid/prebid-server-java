@@ -98,7 +98,7 @@ public class SmarthubBidder implements Bidder<BidRequest> {
         if (firstBid == null) {
             throw new PreBidException("SeatBid[0].Bid[0] cannot be empty");
         }
-        return Collections.singletonList(toBidderBid(bidResponse, firstBid));
+        return Collections.singletonList(BidderBid.of(firstSeatBid.getSeat(), toBidderBid(bidResponse, firstBid)));
     }
 
     private BidderBid toBidderBid(BidResponse bidResponse, Bid bid) {

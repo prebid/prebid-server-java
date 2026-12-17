@@ -150,7 +150,8 @@ public class SmartyAdsBidder implements Bidder<BidRequest> {
         final SeatBid firstSeatBid = bidResponse.getSeatbid().getFirst();
         return CollectionUtils.emptyIfNull(firstSeatBid.getBid()).stream()
                 .filter(Objects::nonNull)
-                .map(bid -> BidderBid.of(bid, getBidType(bid.getImpid(), bidRequest.getImp()), bidResponse.getCur()))
+                .map(bid -> BidderBid.of(firstSeatBid.getSeat(),
+                        bid, getBidType(bid.getImpid(), bidRequest.getImp()), bidResponse.getCur()))
                 .toList();
     }
 

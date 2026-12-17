@@ -21,7 +21,8 @@
             "prebid": {
               "type": "banner",
               "meta": {
-                "adaptercode": "gamma"
+                "adaptercode": "gamma",
+                "seat": "958"
               }
             },
             "origbidcpm": 0.5,

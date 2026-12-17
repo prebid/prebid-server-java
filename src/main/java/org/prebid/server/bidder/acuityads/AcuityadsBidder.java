@@ -151,7 +151,8 @@ public class AcuityadsBidder implements Bidder<BidRequest> {
 
         return bids.stream()
                 .filter(Objects::nonNull)
-                .map(bid -> BidderBid.of(bid, getBidType(bid.getImpid(), bidRequest.getImp()), bidResponse.getCur()))
+                .map(bid -> BidderBid.of(firstSeatBid.getSeat(),
+                        bid, getBidType(bid.getImpid(), bidRequest.getImp()), bidResponse.getCur()))
                 .toList();
     }
 

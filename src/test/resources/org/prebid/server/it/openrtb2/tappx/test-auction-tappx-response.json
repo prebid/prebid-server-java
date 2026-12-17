@@ -24,7 +24,8 @@
             "prebid": {
               "type": "banner",
               "meta": {
-                "adaptercode": "tappx"
+                "adaptercode": "tappx",
+                "seat": "rtbhouse"
               }
             },
             "origbidcpm": 0.5

@@ -10,4 +10,6 @@ public class Peak226SeatBid {
 
     List<ObjectNode> bid;
 
+    String seat;
+
 }

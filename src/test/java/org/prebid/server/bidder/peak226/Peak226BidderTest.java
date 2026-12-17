@@ -437,6 +437,20 @@ public class Peak226BidderTest extends VertxTest {
                 .containsExactly(BidType.banner);
     }
 
+    @Test
+    public void makeBidsShouldPreserveSeatsFromResponse() throws JsonProcessingException {
+        final Peak226Response response = Peak226Response.of("USD", List.of(
+                Peak226SeatBid.of(List.of(givenBidNode("bid-1")), "seat-1"),
+                Peak226SeatBid.of(List.of(givenBidNode("bid-2")), "seat-2")));
+
+        final Result<List<BidderBid>> result = target.makeBids(
+                givenHttpCall(mapper.writeValueAsString(response)), null);
+
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).extracting(BidderBid::getOriginalSeat)
+                .containsExactly("seat-1", "seat-2");
+    }
+
     private static BidRequest givenBidRequest(UnaryOperator<BidRequest.BidRequestBuilder> requestCustomizer,
                                               Imp... imps) {
         return requestCustomizer.apply(BidRequest.builder()
@@ -464,7 +478,7 @@ public class Peak226BidderTest extends VertxTest {
 
     private String givenBidResponse(ObjectNode... objectNode) throws JsonProcessingException {
         return mapper.writeValueAsString(
-                Peak226Response.of(null, singletonList(Peak226SeatBid.of(List.of(objectNode)))));
+                Peak226Response.of(null, singletonList(Peak226SeatBid.of(List.of(objectNode), null))));
     }
 
     private ObjectNode givenBidNode(String id) {

@@ -17,7 +17,8 @@
             "prebid": {
               "type": "video",
               "meta": {
-                "adaptercode": "relevantdigital"
+                "adaptercode": "relevantdigital",
+                "seat": "seatId13"
               }
             },
             "origbidcpm": 5.78

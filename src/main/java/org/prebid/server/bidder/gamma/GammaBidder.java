@@ -227,7 +227,7 @@ public class GammaBidder implements Bidder<Void> {
                 try {
                     final BidType mediaType = getMediaTypes(bidResponse.getId(), bidRequest.getImp());
                     final Bid updatedBid = convertBid(gammaBid, mediaType);
-                    bidderBids.add(BidderBid.of(updatedBid, mediaType, bidResponse.getCur()));
+                    bidderBids.add(BidderBid.of(gammaSeatBid.getSeat(), updatedBid, mediaType, bidResponse.getCur()));
                 } catch (PreBidException e) {
                     errors.add(BidderError.badServerResponse(e.getMessage()));
                 }
