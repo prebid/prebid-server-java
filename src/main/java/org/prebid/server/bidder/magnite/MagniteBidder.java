@@ -150,6 +150,7 @@ public class MagniteBidder implements Bidder<BidRequest> {
     private static final String STYPE_FIELD = "stype";
     private static final String TID_FIELD = "tid";
     private static final String PREBID_EXT = "prebid";
+    private static final String DEVICE_EXT_IFV = "ifv";
     private static final String PBS_LOGIN = "pbs_login";
     private static final String PBS_VERSION = "pbs_version";
     private static final String PBS_URL = "pbs_url";
@@ -1295,13 +1296,26 @@ public class MagniteBidder implements Bidder<BidRequest> {
     }
 
     private Device makeDevice(Device device) {
-        return device == null
-                ? null
-                : device.toBuilder()
+        if (device == null) {
+            return null;
+        }
+
+        final ExtDevice extDevice = ExtDevice.of(resolveAtts(device.getExt()), null, null);
+        final String ifv = resolveIfv(device.getExt());
+        if (ifv != null) {
+            extDevice.addProperty(DEVICE_EXT_IFV, TextNode.valueOf(ifv));
+        }
+
+        return device.toBuilder()
                 .ext(mapper.fillExtension(
-                        ExtDevice.of(resolveAtts(device.getExt()), null, null),
+                        extDevice,
                         MagniteDeviceExt.of(MagniteDeviceExtRp.of(device.getPxratio()))))
                 .build();
+    }
+
+    private static String resolveIfv(ExtDevice extDevice) {
+        final JsonNode ifv = extDevice != null ? extDevice.getProperty(DEVICE_EXT_IFV) : null;
+        return ifv != null && ifv.isTextual() && StringUtils.isNotBlank(ifv.textValue()) ? ifv.textValue() : null;
     }
 
     private static Integer resolveAtts(ExtDevice extDevice) {

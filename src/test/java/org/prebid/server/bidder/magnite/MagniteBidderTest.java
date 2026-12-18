@@ -2321,7 +2321,7 @@ public class MagniteBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestsShouldPreserveOnlyDeviceExtAtts() {
+    public void makeHttpRequestsShouldNotPreserveDeviceExtPrebid() {
         // given
         final BidRequest bidRequest = givenBidRequest(
                 builder -> builder.device(Device.builder()
@@ -2341,6 +2341,63 @@ public class MagniteBidderTest extends VertxTest {
                 .extracting(Device::getExt)
                 .extracting(ExtDevice::getAtts, ExtDevice::getPrebid)
                 .containsExactly(tuple(0, null));
+    }
+
+    @Test
+    public void makeHttpRequestsShouldPreserveDeviceExtIfv() {
+        // given
+        final ExtDevice extDevice = ExtDevice.of(2, null, null);
+        extDevice.addProperty("ifv", TextNode.valueOf("6D92078A-8246-4BA4-AE5B-76104861E7DC"));
+        extDevice.addProperty("other", TextNode.valueOf("value"));
+        final BidRequest bidRequest = givenBidRequest(
+                builder -> builder.device(Device.builder().ext(extDevice).build()),
+                builder -> builder.video(Video.builder().build()),
+                identity());
+
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue())
+                .singleElement()
+                .extracting(HttpRequest::getPayload)
+                .extracting(BidRequest::getDevice)
+                .extracting(Device::getExt)
+                .satisfies(ext -> {
+                    assertThat(ext.getAtts()).isEqualTo(2);
+                    assertThat(ext.getProperty("ifv"))
+                            .isEqualTo(TextNode.valueOf("6D92078A-8246-4BA4-AE5B-76104861E7DC"));
+                    assertThat(ext.containsProperty("other")).isFalse();
+                });
+    }
+
+    @Test
+    public void makeHttpRequestsShouldDiscardBlankOrNonTextDeviceExtIfv() {
+        // given
+        final ExtDevice blankIfv = ExtDevice.of(null, null, null);
+        blankIfv.addProperty("ifv", TextNode.valueOf(" "));
+        final ExtDevice numericIfv = ExtDevice.of(null, null, null);
+        numericIfv.addProperty("ifv", mapper.valueToTree(1));
+
+        for (ExtDevice extDevice : List.of(blankIfv, numericIfv)) {
+            final BidRequest bidRequest = givenBidRequest(
+                    builder -> builder.device(Device.builder().ext(extDevice).build()),
+                    builder -> builder.video(Video.builder().build()),
+                    identity());
+
+            // when
+            final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+
+            // then
+            assertThat(result.getErrors()).isEmpty();
+            assertThat(result.getValue())
+                    .singleElement()
+                    .extracting(HttpRequest::getPayload)
+                    .extracting(BidRequest::getDevice)
+                    .extracting(Device::getExt)
+                    .satisfies(ext -> assertThat(ext.containsProperty("ifv")).isFalse());
+        }
     }
 
     @Test
