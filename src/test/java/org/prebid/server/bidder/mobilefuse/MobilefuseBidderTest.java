@@ -238,10 +238,10 @@ public class MobilefuseBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeBidsShouldReturnBannerBidByDefault() throws JsonProcessingException {
+    public void makeBidsShouldReturnBannerBidWhenMtypeIs1() throws JsonProcessingException {
         // given
         final BidderCall<BidRequest> httpCall = givenHttpCall(
-                givenBidResponse(bidBuilder -> bidBuilder.impid("imp_id")));
+                givenBidResponse(bidBuilder -> bidBuilder.mtype(1).impid("imp_id")));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
@@ -249,16 +249,46 @@ public class MobilefuseBidderTest extends VertxTest {
         // then
         assertThat(result.getErrors()).isEmpty();
         assertThat(result.getValue())
-                .containsExactly(BidderBid.of(Bid.builder().impid("imp_id").build(), banner, "USD"));
+                .containsExactly(BidderBid.of(Bid.builder().mtype(1).impid("imp_id").build(), banner, "USD"));
     }
 
     @Test
-    public void makeBidsShouldReturnVideoBidWhenBidExtHasVideoType() throws JsonProcessingException {
+    public void makeBidsShouldReturnVideoBidWhenMtypeIs2() throws JsonProcessingException {
+        // given
+        final BidderCall<BidRequest> httpCall = givenHttpCall(
+                givenBidResponse(bidBuilder -> bidBuilder.mtype(2).impid("imp_id")));
+
+        // when
+        final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue())
+                .containsExactly(BidderBid.of(Bid.builder().mtype(2).impid("imp_id").build(), video, "USD"));
+    }
+
+    @Test
+    public void makeBidsShouldReturnNativeBidWhenMtypeIs4() throws JsonProcessingException {
+        // given
+        final BidderCall<BidRequest> httpCall = givenHttpCall(
+                givenBidResponse(bidBuilder -> bidBuilder.mtype(4).impid("imp_id")));
+
+        // when
+        final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
+
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue())
+                .containsExactly(BidderBid.of(Bid.builder().mtype(4).impid("imp_id").build(), xNative, "USD"));
+    }
+
+    @Test
+    public void makeBidsShouldRemoveBidExt() throws JsonProcessingException {
         // given
         final ObjectNode bidExt = mapper.createObjectNode()
                 .set("mf", mapper.createObjectNode().put("media_type", "video"));
         final BidderCall<BidRequest> httpCall = givenHttpCall(
-                givenBidResponse(bidBuilder -> bidBuilder.ext(bidExt).impid("imp_id")));
+                givenBidResponse(bidBuilder -> bidBuilder.mtype(1).ext(bidExt).impid("imp_id")));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
@@ -266,41 +296,33 @@ public class MobilefuseBidderTest extends VertxTest {
         // then
         assertThat(result.getErrors()).isEmpty();
         assertThat(result.getValue())
-                .containsExactly(BidderBid.of(Bid.builder().impid("imp_id").build(), video, "USD"));
+                .containsExactly(BidderBid.of(Bid.builder().mtype(1).impid("imp_id").build(), banner, "USD"));
     }
 
     @Test
-    public void makeBidsShouldReturnNativeBidWhenBidExtHasNativeType() throws JsonProcessingException {
+    public void makeBidsShouldReturnErrorsForBidsWithMissingOrUnsupportedMtypeAndKeepValidBids()
+            throws JsonProcessingException {
+
         // given
-        final ObjectNode bidExt = mapper.createObjectNode()
-                .set("mf", mapper.createObjectNode().put("media_type", "native"));
-        final BidderCall<BidRequest> httpCall = givenHttpCall(
-                givenBidResponse(bidBuilder -> bidBuilder.ext(bidExt).impid("imp_id")));
+        final Bid validBid = Bid.builder().mtype(1).impid("valid").build();
+        final BidderCall<BidRequest> httpCall = givenHttpCall(mapper.writeValueAsString(BidResponse.builder()
+                .cur("USD")
+                .seatbid(singletonList(SeatBid.builder()
+                        .bid(List.of(
+                                Bid.builder().impid("missing").build(),
+                                Bid.builder().mtype(3).impid("audio").build(),
+                                validBid))
+                        .build()))
+                .build()));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
 
         // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .containsExactly(BidderBid.of(Bid.builder().impid("imp_id").build(), xNative, "USD"));
-    }
-
-    @Test
-    public void makeBidsShouldReturnNativeBidWhenBidExtHasAnyType() throws JsonProcessingException {
-        // given
-        final ObjectNode bidExt = mapper.createObjectNode()
-                .set("mf", mapper.createObjectNode().put("media_type", "audio"));
-        final BidderCall<BidRequest> httpCall = givenHttpCall(
-                givenBidResponse(bidBuilder -> bidBuilder.ext(bidExt).impid("imp_id")));
-
-        // when
-        final Result<List<BidderBid>> result = target.makeBids(httpCall, null);
-
-        // then
-        assertThat(result.getErrors()).isEmpty();
-        assertThat(result.getValue())
-                .containsExactly(BidderBid.of(Bid.builder().impid("imp_id").build(), banner, "USD"));
+        assertThat(result.getErrors()).containsExactly(
+                BidderError.badServerResponse("Unsupported MType null for impression ID \"missing\""),
+                BidderError.badServerResponse("Unsupported MType 3 for impression ID \"audio\""));
+        assertThat(result.getValue()).containsExactly(BidderBid.of(validBid, banner, "USD"));
     }
 
 }

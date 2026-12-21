@@ -1,7 +1,6 @@
 package org.prebid.server.bidder.mobilefuse;
 
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.iab.openrtb.request.BidRequest;
 import com.iab.openrtb.request.Imp;
 import com.iab.openrtb.response.Bid;
@@ -93,48 +92,51 @@ public class MobilefuseBidder implements Bidder<BidRequest> {
 
     @Override
     public final Result<List<BidderBid>> makeBids(BidderCall<BidRequest> httpCall, BidRequest bidRequest) {
+        final List<BidderError> errors = new ArrayList<>();
         try {
             final BidResponse bidResponse = mapper.decodeValue(httpCall.getResponse().getBody(), BidResponse.class);
-            return Result.withValues(extractBids(bidResponse));
-        } catch (DecodeException | PreBidException e) {
+            return Result.of(extractBids(bidResponse, errors), errors);
+        } catch (DecodeException e) {
             return Result.withError(BidderError.badServerResponse(e.getMessage()));
         }
     }
 
-    private List<BidderBid> extractBids(BidResponse bidResponse) {
+    private static List<BidderBid> extractBids(BidResponse bidResponse, List<BidderError> errors) {
         if (bidResponse == null || CollectionUtils.isEmpty(bidResponse.getSeatbid())) {
             return Collections.emptyList();
         }
-        return bidsFromResponse(bidResponse);
+        return bidsFromResponse(bidResponse, errors);
     }
 
-    private List<BidderBid> bidsFromResponse(BidResponse bidResponse) {
+    private static List<BidderBid> bidsFromResponse(BidResponse bidResponse, List<BidderError> errors) {
         return bidResponse.getSeatbid().stream()
                 .filter(Objects::nonNull)
                 .map(SeatBid::getBid)
                 .filter(Objects::nonNull)
                 .flatMap(Collection::stream)
-                .map(bid -> BidderBid.of(bid.toBuilder().ext(null).build(), getBidType(bid), bidResponse.getCur()))
+                .filter(Objects::nonNull)
+                .map(bid -> makeBid(bid, bidResponse.getCur(), errors))
+                .filter(Objects::nonNull)
                 .toList();
     }
 
-    private BidType getBidType(Bid bid) {
-        if (bid.getExt() == null) {
-            return BidType.banner;
+    private static BidderBid makeBid(Bid bid, String currency, List<BidderError> errors) {
+        try {
+            return BidderBid.of(bid.toBuilder().ext(null).build(), getBidType(bid), currency);
+        } catch (PreBidException e) {
+            errors.add(BidderError.badServerResponse(e.getMessage()));
+            return null;
         }
-
-        return switch (parseBidExtMediaType(bid.getExt())) {
-            case "video" -> BidType.video;
-            case "native" -> BidType.xNative;
-            default -> BidType.banner;
-        };
     }
 
-    private String parseBidExtMediaType(ObjectNode bidExt) {
-        try {
-            return mapper.mapper().convertValue(bidExt.get("mf").get("media_type"), String.class);
-        } catch (IllegalArgumentException e) {
-            return "banner";
-        }
+    private static BidType getBidType(Bid bid) {
+        final Integer mtype = bid.getMtype();
+        return switch (mtype) {
+            case 1 -> BidType.banner;
+            case 2 -> BidType.video;
+            case 4 -> BidType.xNative;
+            case null, default -> throw new PreBidException(
+                    "Unsupported MType %d for impression ID \"%s\"".formatted(mtype, bid.getImpid()));
+        };
     }
 }
