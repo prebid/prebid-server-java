@@ -10,11 +10,7 @@
           "impid": "imp_id",
           "id": "bid_id",
           "price": 0.01,
-          "ext": {
-            "mf": {
-              "media_type": "banner"
-            }
-          }
+          "mtype": 1
         }
       ]
     }

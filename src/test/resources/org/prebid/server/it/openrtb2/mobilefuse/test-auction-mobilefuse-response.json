@@ -11,6 +11,7 @@
           "adm": "<b>hi</b>",
           "cid": "test_cid",
           "crid": "test_banner_crid",
+          "mtype": 1,
           "ext": {
             "prebid": {
               "type": "banner",
