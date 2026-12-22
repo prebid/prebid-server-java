@@ -42,4 +42,6 @@ public class ExtBidPrebid {
     JsonNode passThrough;
 
     Integer rank;
+
+    ExtBidPrebidDeal deal;
 }

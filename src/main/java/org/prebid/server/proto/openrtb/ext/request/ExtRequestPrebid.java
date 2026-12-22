@@ -203,4 +203,7 @@ public class ExtRequestPrebid {
 
     @JsonProperty("outputmodule")
     String outputModule;
+
+    @JsonProperty("as")
+    ExtRequestPrebidAdServer adServer;
 }
