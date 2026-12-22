@@ -1,5 +1,6 @@
 package org.prebid.server.proto.openrtb.ext.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.Builder;
 import lombok.Value;
@@ -36,4 +37,7 @@ public class ExtBidResponsePrebid {
      * Value from bidrequest.ext.prebid.passthrough.
      */
     JsonNode passthrough;
+
+    @JsonProperty("as")
+    ExtBidResponsePrebidAdServer adServer;
 }

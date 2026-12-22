@@ -1,5 +1,6 @@
 package org.prebid.server.proto.openrtb.ext.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.iab.openrtb.request.BidRequest;
 import lombok.Value;
 
@@ -26,4 +27,14 @@ public class ExtResponseDebug {
      * Defines the contract for bidresponse.ext.debug.trace
      */
     ExtDebugTrace trace;
+
+    @JsonProperty("as")
+    ExtDebugAdServer adServer;
+
+    public static ExtResponseDebug of(Map<String, List<ExtHttpCall>> httpcalls,
+                                      BidRequest resolvedrequest,
+                                      ExtDebugTrace trace) {
+
+        return of(httpcalls, resolvedrequest, trace, null);
+    }
 }
