@@ -10,21 +10,9 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * Normalizes a raw User-Agent string into a compact, deterministic cache-key segment.
- *
- * <p>The IntentIQ caching guidance asks integrators to key on <em>normalized</em> UA fields
- * (OS family/version, browser family/major, device family) rather than the full raw UA string,
- * which would fragment the cache. The resulting segment looks like {@code iOS17_MobileSafari17_iPhone}.
- *
- * <p>Parsing is deterministic, so the same device always yields the same segment — which is all the
- * module's self-contained cache requires. (Rendering engine and app-vs-browser, shown in some guide
- * samples, are not exposed by this parser and are intentionally omitted.)
- */
 public final class DeviceUserAgent {
 
     private static final Parser UA_PARSER = new Parser();
-    // Parsing runs hundreds of regexes; real traffic repeats a small set of UA strings.
     private static final Cache<String, String> NORMALIZED_BY_UA = Caffeine.newBuilder()
             .maximumSize(10_000)
             .build();
@@ -33,10 +21,6 @@ public final class DeviceUserAgent {
     private DeviceUserAgent() {
     }
 
-    /**
-     * Returns the normalized UA segment, or an empty string when {@code ua} is blank or yields no
-     * recognizable fields.
-     */
     public static String normalize(String ua) {
         if (StringUtils.isBlank(ua)) {
             return StringUtils.EMPTY;

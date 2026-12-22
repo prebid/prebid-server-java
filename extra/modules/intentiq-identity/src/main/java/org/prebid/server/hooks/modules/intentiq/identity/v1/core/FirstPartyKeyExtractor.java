@@ -16,23 +16,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * Derives the ordered list of alias cache keys for a bid request. Each relevant first-party id present
- * becomes one namespaced key; the resolved identity is aliased across all of them so a later request
- * carrying any of those ids hits the cache.
- *
- * <p>Priority (highest first): IIQ eid, shared id / pubcid, device MAID, any other eid source. Only when
- * the request carries none of these is a probabilistic device composite (ifa / normalized UA / IP) used, so a
- * resolution is never shared between users through a common IP. Keys are de-duplicated (first occurrence
- * wins) and capped at {@code maxKeys}. {@code device.lmt == 1} and an all-zero ifa suppress the ifa; CTV
- * ifas are upper-cased to match the resolution request's {@code idtype 8} handling.
- *
- * <p>Every key is scoped by the partner id and the request's privacy-signal fingerprint, so one partner's
- * resolution is never served to another, and a user whose consent or opt-out changed is resolved again.
- */
 public class FirstPartyKeyExtractor {
 
     private static final String IIQ_SOURCE = "intentiq.com";
@@ -68,7 +55,8 @@ public class FirstPartyKeyExtractor {
                                    List<Eid> eids,
                                    String namespace,
                                    KeyType type,
-                                   java.util.function.Predicate<String> sourceMatch) {
+                                   Predicate<String> sourceMatch) {
+
         if (eids == null) {
             return;
         }
@@ -83,14 +71,6 @@ public class FirstPartyKeyExtractor {
                 .forEach(id -> keys.add(new CacheKey(namespace + ":" + id, type)));
     }
 
-    /**
-     * An all-zero ifa (iOS without ATT consent, Android with the ad id deleted) is a placeholder, not a
-     * device id: every such device sends the same value, so it must never be sent or used as a key.
-     */
-    public static boolean isZeroIfa(String ifa) {
-        return ifa != null && !ifa.isEmpty() && ifa.chars().allMatch(c -> c == '0' || c == '-');
-    }
-
     private static void addMaidKey(List<CacheKey> keys, Device device) {
         if (device == null || StringUtils.isBlank(device.getIfa()) || Integer.valueOf(1).equals(device.getLmt())
                 || isZeroIfa(device.getIfa())) {
@@ -100,6 +80,11 @@ public class FirstPartyKeyExtractor {
         final boolean ctv = deviceType != null && (deviceType == 3 || deviceType == 7);
         final String ifa = ctv ? device.getIfa().toUpperCase(Locale.ROOT) : device.getIfa();
         keys.add(new CacheKey("maid:" + ifa, KeyType.FIRST_PARTY));
+    }
+
+    // Every device without an advertising id sends the same all-zero ifa, so it identifies nobody.
+    public static boolean isZeroIfa(String ifa) {
+        return ifa != null && !ifa.isEmpty() && ifa.chars().allMatch(c -> c == '0' || c == '-');
     }
 
     private static void addOtherEidKeys(List<CacheKey> keys, List<Eid> eids) {
@@ -128,7 +113,6 @@ public class FirstPartyKeyExtractor {
             return;
         }
         final String ip = StringUtils.isNotBlank(device.getIp()) ? device.getIp() : device.getIpv6();
-        // Normalized UA fields (not the raw UA string) to avoid fragmenting the cache per request.
         final String ua = DeviceUserAgent.normalize(device.getUa());
         final String ifa = isZeroIfa(device.getIfa()) || Integer.valueOf(1).equals(device.getLmt())
                 ? null

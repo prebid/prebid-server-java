@@ -17,7 +17,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 public class FirstPartyKeyExtractorTest {
 
-    // Partner "dpi", request with no privacy signals.
     private static final String SCOPE = "dpi:-:";
 
     private final FirstPartyKeyExtractor target = new FirstPartyKeyExtractor(10);

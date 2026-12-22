@@ -3,11 +3,14 @@ package org.prebid.server.hooks.modules.intentiq.identity.config;
 import com.codahale.metrics.MetricRegistry;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
+import io.vertx.core.VertxOptions;
+import io.vertx.core.internal.VertxInternal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.prebid.server.auction.privacy.enforcement.mask.UserFpdActivityMask;
+import org.prebid.server.hooks.modules.intentiq.identity.cache.AerospikeIdentityStore;
 import org.prebid.server.hooks.modules.intentiq.identity.cache.IdentityCache;
 import org.prebid.server.hooks.modules.intentiq.identity.cache.IdentityStore;
 import org.prebid.server.hooks.modules.intentiq.identity.cache.RedisIdentityStore;
@@ -27,6 +30,16 @@ import org.prebid.server.json.JacksonMapper;
 import org.prebid.server.json.JsonMerger;
 import org.prebid.server.json.ObjectMapperProvider;
 import org.prebid.server.vertx.httpclient.HttpClient;
+import org.springframework.beans.factory.UnsatisfiedDependencyException;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.MapPropertySource;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -95,46 +108,33 @@ public class IntentiqIdentityConfigTest {
     }
 
     @Test
-    public void identityStoreBeanShouldFailWhenRedisHostMissing() {
+    public void redisStoreBeanShouldFailWhenHostMissing() {
         // given
         final IntentiqIdentityProperties properties = new IntentiqIdentityProperties();
         properties.setRedis(new RedisProperties());
 
         // when and then
-        assertThatThrownBy(() -> target.intentiqIdentityStore(properties, vertx))
+        assertThatThrownBy(() -> target.intentiqIdentityRedisStore(properties, vertx))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    public void identityStoreBeanShouldFailWhenAerospikeNamespaceMissing() {
+    public void aerospikeStoreBeanShouldFailWhenNamespaceMissing() {
         // given
         final AerospikeProperties aerospike = new AerospikeProperties();
         aerospike.setHost("localhost");
         aerospike.setSet("iiq");
         final IntentiqIdentityProperties properties = new IntentiqIdentityProperties();
-        properties.getCache().setProvider("aerospike");
         properties.setAerospike(aerospike);
 
         // when and then
-        assertThatThrownBy(() -> target.intentiqIdentityStore(properties, vertx))
+        assertThatThrownBy(() -> target.intentiqIdentityAerospikeStore(properties, vertx))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("namespace");
     }
 
     @Test
-    public void identityStoreBeanShouldFailWhenCacheProviderUnknown() {
-        // given
-        final IntentiqIdentityProperties properties = new IntentiqIdentityProperties();
-        properties.getCache().setProvider("memcached");
-
-        // when and then
-        assertThatThrownBy(() -> target.intentiqIdentityStore(properties, vertx))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("memcached");
-    }
-
-    @Test
-    public void identityStoreBeanShouldFailWhenRedisPortMissing() {
+    public void redisStoreBeanShouldFailWhenPortMissing() {
         // given
         final RedisProperties redis = new RedisProperties();
         redis.setHost("localhost");
@@ -142,7 +142,7 @@ public class IntentiqIdentityConfigTest {
         properties.setRedis(redis);
 
         // when and then
-        assertThatThrownBy(() -> target.intentiqIdentityStore(properties, vertx))
+        assertThatThrownBy(() -> target.intentiqIdentityRedisStore(properties, vertx))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -162,15 +162,7 @@ public class IntentiqIdentityConfigTest {
     }
 
     @Test
-    public void redisStatsReporterBeanShouldReturnNullWhenStoreIsNotRedis() {
-        // when and then — a custom (non-Redis) IdentityStore has no DBSIZE/INFO stats to poll
-        assertThat(target.intentiqIdentityRedisStatsReporter(
-                mock(IdentityStore.class), vertx, new IntentiqIdentityMetrics(new MetricRegistry())))
-                .isNull();
-    }
-
-    @Test
-    public void identityStoreBeanShouldBeBuiltWhenRedisPasswordConfigured() {
+    public void redisStoreBeanShouldBeBuiltWhenPasswordConfigured() {
         // given — a real Vertx is required because the Redis client casts it to VertxInternal
         final Vertx realVertx = Vertx.vertx();
         final RedisProperties redis = new RedisProperties();
@@ -182,14 +174,14 @@ public class IntentiqIdentityConfigTest {
 
         try {
             // when and then
-            assertThat(target.intentiqIdentityStore(properties, realVertx)).isNotNull();
+            assertThat(target.intentiqIdentityRedisStore(properties, realVertx)).isNotNull();
         } finally {
             realVertx.close();
         }
     }
 
     @Test
-    public void identityStoreBeanShouldBeBuiltWhenRedisTlsClusterConfigured() {
+    public void redisStoreBeanShouldBeBuiltWhenTlsClusterConfigured() {
         // given — a real Vertx is required because the Redis client casts it to VertxInternal
         final Vertx realVertx = Vertx.vertx();
         final RedisProperties redis = new RedisProperties();
@@ -204,7 +196,7 @@ public class IntentiqIdentityConfigTest {
 
         try {
             // when and then
-            assertThat(target.intentiqIdentityStore(properties, realVertx)).isNotNull();
+            assertThat(target.intentiqIdentityRedisStore(properties, realVertx)).isNotNull();
         } finally {
             realVertx.close();
         }
@@ -222,7 +214,7 @@ public class IntentiqIdentityConfigTest {
 
         try {
             // when
-            final IdentityStore store = target.intentiqIdentityStore(properties, realVertx);
+            final IdentityStore store = target.intentiqIdentityRedisStore(properties, realVertx);
             final IdentityCache cache = target.intentiqIdentityCache(
                     properties, store, MAPPER, new IntentiqIdentityMetrics(new MetricRegistry()));
 
@@ -232,5 +224,127 @@ public class IntentiqIdentityConfigTest {
         } finally {
             realVertx.close();
         }
+    }
+
+    @Test
+    public void contextShouldHaveRedisStoreAndStatsReporterWhenProviderIsNotSet() {
+        // when and then
+        runWithContext(Map.of("cache.enabled", "true", "redis.host", "localhost", "redis.port", "1"), context -> {
+            assertThat(context.getBean(IdentityStore.class)).isInstanceOf(RedisIdentityStore.class);
+            assertThat(context.getBeansOfType(RedisStatsReporter.class)).hasSize(1);
+        });
+    }
+
+    @Test
+    public void contextShouldHaveAerospikeStoreAndNoStatsReporterWhenProviderIsAerospike() {
+        // when and then
+        runWithContext(aerospikeProperties(), context -> {
+            assertThat(context.getBean(IdentityStore.class)).isInstanceOf(AerospikeIdentityStore.class);
+            assertThat(context.getBeansOfType(RedisStatsReporter.class)).isEmpty();
+        });
+    }
+
+    @Test
+    public void contextShouldHaveAerospikeStoreWhenThereAreMoreEventLoopsThanConnections() {
+        // given
+        final Map<String, Object> properties = new HashMap<>(aerospikeProperties());
+        properties.put("aerospike.max-connections-per-node", "1");
+
+        // when and then
+        runWithContext(properties, context ->
+                assertThat(context.getBean(IdentityStore.class)).isInstanceOf(AerospikeIdentityStore.class));
+    }
+
+    @Test
+    public void contextShouldKeepVertxEventLoopsRunningWhenAerospikeStoreIsClosed() {
+        // when and then
+        runWithContext(aerospikeProperties(), context -> {
+            context.getBean(AerospikeIdentityStore.class).close();
+
+            final VertxInternal contextVertx = (VertxInternal) context.getBean(Vertx.class);
+            assertThat(contextVertx.nettyEventLoopGroup().isShuttingDown()).isFalse();
+        });
+    }
+
+    @Test
+    public void contextShouldFailWhenProviderIsUnknown() {
+        // when and then
+        assertThatThrownBy(() -> runWithContext(
+                Map.of("cache.enabled", "true", "cache.provider", "memcached"), context -> { }))
+                .isInstanceOf(UnsatisfiedDependencyException.class)
+                .hasMessageContaining(IdentityStore.class.getName());
+    }
+
+    @Test
+    public void contextShouldKeepCustomStoreWhenProvided() {
+        // given
+        final IdentityStore customStore = mock(IdentityStore.class);
+
+        // when and then
+        runWithContext(
+                Map.of("cache.enabled", "true"),
+                context -> context.registerBean(IdentityStore.class, () -> customStore),
+                context -> {
+                    assertThat(context.getBean(IdentityStore.class)).isSameAs(customStore);
+                    assertThat(context.getBeansOfType(RedisStatsReporter.class)).isEmpty();
+                });
+    }
+
+    @Test
+    public void contextShouldHaveNoStoreWhenCacheIsDisabled() {
+        // when and then
+        runWithContext(Collections.emptyMap(), context -> {
+            assertThat(context.getBeansOfType(IdentityStore.class)).isEmpty();
+            assertThat(context.getBeansOfType(IdentityCache.class)).isEmpty();
+            assertThat(context.getBeansOfType(IntentiqIdentityModule.class)).hasSize(1);
+        });
+    }
+
+    private static Map<String, Object> aerospikeProperties() {
+        return Map.of(
+                "cache.enabled", "true",
+                "cache.provider", "aerospike",
+                "aerospike.host", "localhost",
+                "aerospike.port", "1",
+                "aerospike.namespace", "ns",
+                "aerospike.set", "iiq");
+    }
+
+    private void runWithContext(Map<String, Object> moduleProperties,
+                                Consumer<AnnotationConfigApplicationContext> assertions) {
+
+        runWithContext(moduleProperties, context -> { }, assertions);
+    }
+
+    private void runWithContext(Map<String, Object> moduleProperties,
+                                Consumer<AnnotationConfigApplicationContext> customizer,
+                                Consumer<AnnotationConfigApplicationContext> assertions) {
+
+        final Map<String, Object> properties = new HashMap<>();
+        properties.put("hooks.intentiq-identity.enabled", "true");
+        moduleProperties.forEach((name, value) -> properties.put("hooks.modules.intentiq-identity." + name, value));
+
+        final Vertx realVertx = Vertx.vertx(new VertxOptions().setPreferNativeTransport(true));
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test", properties));
+            context.registerBean(Vertx.class, () -> realVertx);
+            context.registerBean(HttpClient.class, () -> httpClient);
+            context.registerBean(JacksonMapper.class, () -> MAPPER);
+            context.registerBean(JsonMerger.class, () -> new JsonMerger(MAPPER));
+            context.registerBean(MetricRegistry.class, () -> new MetricRegistry());
+            context.registerBean(UserFpdActivityMask.class, () -> mock(UserFpdActivityMask.class));
+            customizer.accept(context);
+            context.register(PropertiesBindingConfiguration.class, IntentiqIdentityConfig.class);
+            context.refresh();
+
+            assertions.accept(context);
+        } finally {
+            realVertx.close();
+        }
+    }
+
+    @Configuration
+    @EnableConfigurationProperties
+    static class PropertiesBindingConfiguration {
     }
 }

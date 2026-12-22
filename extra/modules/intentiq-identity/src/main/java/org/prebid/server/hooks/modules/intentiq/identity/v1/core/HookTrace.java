@@ -4,13 +4,9 @@ import org.prebid.server.auction.model.AuctionContext;
 import org.prebid.server.hooks.v1.auction.AuctionInvocationContext;
 import org.prebid.server.proto.openrtb.ext.request.TraceLevel;
 
+import java.util.Collections;
 import java.util.List;
 
-/**
- * Per-request debug messages of the module. PBS shows a hook's debug messages in
- * {@code ext.prebid.modules.trace} only when the request asks for {@code ext.prebid.trace: verbose}, so the
- * messages are built only then.
- */
 public final class HookTrace {
 
     private HookTrace() {
@@ -24,6 +20,6 @@ public final class HookTrace {
     }
 
     public static List<String> messages(boolean enabled, String message) {
-        return enabled ? List.of(message) : null;
+        return enabled ? Collections.singletonList(message) : null;
     }
 }

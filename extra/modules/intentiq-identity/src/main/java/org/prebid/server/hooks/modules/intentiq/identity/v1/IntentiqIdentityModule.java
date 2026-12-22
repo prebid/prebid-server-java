@@ -8,6 +8,7 @@ import java.util.Collection;
 
 public record IntentiqIdentityModule(
         Collection<? extends Hook<?, ? extends InvocationContext>> hooks) implements Module {
+
     public static final String CODE = "intentiq-identity";
 
     @Override

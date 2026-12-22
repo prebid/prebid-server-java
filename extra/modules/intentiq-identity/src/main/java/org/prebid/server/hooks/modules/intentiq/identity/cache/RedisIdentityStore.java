@@ -2,14 +2,12 @@ package org.prebid.server.hooks.modules.intentiq.identity.cache;
 
 import io.vertx.core.Future;
 import io.vertx.redis.client.RedisAPI;
+import io.vertx.redis.client.Response;
 import lombok.RequiredArgsConstructor;
 
+import java.util.Collections;
 import java.util.List;
 
-/**
- * Redis-backed {@link IdentityStore} (the default L2 backend). Stores values with a per-entry TTL
- * via {@code SET key value PX <ttlMs>}.
- */
 @RequiredArgsConstructor
 public class RedisIdentityStore implements IdentityStore {
 
@@ -29,20 +27,18 @@ public class RedisIdentityStore implements IdentityStore {
 
     @Override
     public Future<Void> delete(String key) {
-        return redis.del(List.of(key)).mapEmpty();
+        return redis.del(Collections.singletonList(key)).mapEmpty();
     }
 
-    /** Current key count of the selected DB ({@code DBSIZE}). Instance-wide, not module-scoped. */
     public Future<Long> dbSize() {
         return redis.dbsize().map(response -> response != null ? response.toLong() : 0L);
     }
 
-    /** Cumulative {@code evicted_keys} from {@code INFO stats}. Instance-wide. */
     public Future<Long> evictedKeys() {
-        return redis.info(List.of("stats")).map(RedisIdentityStore::parseEvictedKeys);
+        return redis.info(Collections.singletonList("stats")).map(RedisIdentityStore::parseEvictedKeys);
     }
 
-    private static Long parseEvictedKeys(io.vertx.redis.client.Response response) {
+    private static Long parseEvictedKeys(Response response) {
         if (response == null) {
             return 0L;
         }

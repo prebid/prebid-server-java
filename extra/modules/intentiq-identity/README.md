@@ -176,8 +176,7 @@ hooks:
 | aerospike.password | host   | no       | string  | none     | Password                                                             |
 | aerospike.timeout-ms | host | no       | int     | 100      | Total timeout of one read, write or delete                           |
 | aerospike.connect-timeout-ms | host | no | int   | 1000     | Timeout of the initial cluster connection                            |
-| aerospike.max-connections-per-node | host | no | int | 100 | Max async connections per node                                       |
-| aerospike.event-loop-threads | host | no | int   | 2        | Threads of the Aerospike client's event loop                         |
+| aerospike.max-connections-per-node | host | no | int | 100 | Max async connections per node, split evenly between the Vert.x event loops (at least 5 each) |
 
 The hook sends `at/mi/pt/dpn/srvrReq` constants plus `dpi` (= `partner-id`), and — when present on
 the request — `ip`, `ipv6`, `uas`, `ref` (site domain / app name), `iiquid` (an existing
@@ -234,6 +233,8 @@ starts even when the store is down. A partner can use another backend by supplyi
 Aerospike entries are written with a TTL, so the namespace must have `nsup-period` above 0 (or
 `allow-ttl-without-nsup true`). Otherwise Aerospike rejects every write: the module still works, but only
 from the local layer.
+
+The Aerospike client runs on the Vert.x event loops of PBS and starts no event loop threads of its own.
 
 **Multi-key (alias) caching.** Every relevant first-party id on the request becomes a namespaced
 alias key, ordered by priority: `iiq:<id>` (`intentiq.com`), `pubcid:<id>` (`pubcid.org` /

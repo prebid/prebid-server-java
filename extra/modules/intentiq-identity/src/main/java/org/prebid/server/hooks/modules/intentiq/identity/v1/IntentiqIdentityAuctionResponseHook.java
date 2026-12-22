@@ -10,6 +10,8 @@ import com.iab.openrtb.response.Bid;
 import com.iab.openrtb.response.BidResponse;
 import com.iab.openrtb.response.SeatBid;
 import io.vertx.core.Future;
+import org.apache.commons.collections4.ListUtils;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.prebid.server.activity.Activity;
 import org.prebid.server.auction.model.AuctionContext;
@@ -44,25 +46,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Runs at the {@code auction-response} stage and reports the winning bid of each impression (the
- * highest price across all seats) to the IntentIQ S2S impression-reporting API (fire-and-forget GET
- * to {@code reports-endpoint}). The {@code abTestUuid}
- * produced by the resolution hook is read from the module context. The bid response is never modified.
- */
 public class IntentiqIdentityAuctionResponseHook implements AuctionResponseHook {
+
+    public static final String CODE = "intentiq-identity-auction-response-hook";
 
     private static final Logger logger = LoggerFactory.getLogger(IntentiqIdentityAuctionResponseHook.class);
     private static final ConditionalLogger conditionalLogger = new ConditionalLogger(logger);
     private static final double LOG_SAMPLING_RATE = 0.01;
 
-    public static final String CODE = "intentiq-identity-auction-response-hook";
-
     private static final long DEFAULT_TIMEOUT_MS = 1000L;
     private static final String BIDDING_PLATFORM_OPENRTB = "4";
     private static final String DEFAULT_CURRENCY = "USD";
 
-    // Identifies the request source to the IntentIQ S2S API as prebid-server-java.
     private static final String SOURCE_PBJV = "pbjv";
 
     private final ConfigResolver configResolver;
@@ -76,6 +71,7 @@ public class IntentiqIdentityAuctionResponseHook implements AuctionResponseHook 
                                                JacksonMapper mapper,
                                                IntentiqIdentityMetrics metrics,
                                                ActivityControls activityControls) {
+
         this.configResolver = Objects.requireNonNull(configResolver);
         this.httpClient = Objects.requireNonNull(httpClient);
         this.activityControls = Objects.requireNonNull(activityControls);
@@ -86,20 +82,15 @@ public class IntentiqIdentityAuctionResponseHook implements AuctionResponseHook 
     @Override
     public Future<InvocationResult<AuctionResponsePayload>> call(AuctionResponsePayload auctionResponsePayload,
                                                                  AuctionInvocationContext invocationContext) {
+
         final boolean trace = HookTrace.isEnabled(invocationContext);
         final IntentiqIdentityProperties properties = configResolver.resolve(invocationContext.accountConfig());
         final IntentiqIdentityModuleContext context =
                 invocationContext.moduleContext() instanceof IntentiqIdentityModuleContext ctx ? ctx : null;
         final BidRequest bidRequest = bidRequest(invocationContext);
-        // The partner the enrich hook used. Without its context (the enrich hook timed out) resolve it again
-        // from what the raw-auction-request hook kept, or from the request when that hook is not configured.
         final String dpi = context != null
                 ? context.partnerId()
-                : PartnerIdResolver.resolve(properties, invocationContext.moduleContext()
-                        instanceof RequestPartnerContext early ? early.partnerId()
-                        : PartnerIdResolver.fromRequest(bidRequest)).partnerId();
-        // Whole-flow latency: enrich hook entry (startNanos) -> here (bid release), recorded once
-        // per auction regardless of whether an impression report is configured/sent.
+                : resolvePartnerId(properties, invocationContext, bidRequest);
         if (context != null) {
             metrics.flowLatency(System.nanoTime() - context.startNanos(), dpi);
         }
@@ -109,7 +100,6 @@ public class IntentiqIdentityAuctionResponseHook implements AuctionResponseHook 
             return skipped(trace, "no reports-endpoint configured or no bid response");
         }
 
-        // Same gates as the resolution call: the report carries the user's IP and UA.
         if (StringUtils.isBlank(dpi)) {
             return skipped(trace, "no partner-id configured");
         }
@@ -128,10 +118,10 @@ public class IntentiqIdentityAuctionResponseHook implements AuctionResponseHook 
 
         final String abTestUuid = context != null ? context.abTestUuid() : null;
         final Long terminationCause = context != null ? context.terminationCause() : null;
-        final String currency = bidResponse.getCur() != null ? bidResponse.getCur() : DEFAULT_CURRENCY;
+        final String currency = ObjectUtils.firstNonNull(bidResponse.getCur(), DEFAULT_CURRENCY);
 
         final List<SeatBidRef> winners = winningBids(bidResponse);
-        for (final SeatBidRef winner : winners) {
+        for (SeatBidRef winner : winners) {
             report(properties, dpi, reportedRequest, winner.seat(), winner.bid(), currency, abTestUuid,
                     terminationCause);
         }
@@ -142,16 +132,37 @@ public class IntentiqIdentityAuctionResponseHook implements AuctionResponseHook 
                         + abTestUuid + ")")));
     }
 
+    private static BidRequest bidRequest(AuctionInvocationContext invocationContext) {
+        final AuctionContext auctionContext = invocationContext.auctionContext();
+        return auctionContext != null ? auctionContext.getBidRequest() : null;
+    }
+
+    private static String resolvePartnerId(IntentiqIdentityProperties properties,
+                                           AuctionInvocationContext invocationContext,
+                                           BidRequest bidRequest) {
+
+        final String requested = invocationContext.moduleContext() instanceof RequestPartnerContext early
+                ? early.partnerId()
+                : PartnerIdResolver.fromRequest(bidRequest);
+        return PartnerIdResolver.resolve(properties, requested).partnerId();
+    }
+
     private static Future<InvocationResult<AuctionResponsePayload>> skipped(boolean trace, String reason) {
         return Future.succeededFuture(noAction(HookTrace.messages(trace, "[report] skipped: " + reason)));
     }
 
-    // The response holds every seat's bid for an impression, but only one of them can render: report the
-    // highest-priced bid per impid (first seen wins a tie), so impressions and revenue are not overcounted.
+    private static InvocationResult<AuctionResponsePayload> noAction(List<String> debugMessages) {
+        return InvocationResultImpl.<AuctionResponsePayload>builder()
+                .status(InvocationStatus.success)
+                .action(InvocationAction.no_action)
+                .debugMessages(debugMessages)
+                .build();
+    }
+
     private static List<SeatBidRef> winningBids(BidResponse bidResponse) {
         final Map<String, SeatBidRef> winnerByImp = new LinkedHashMap<>();
-        for (final SeatBid seatBid : nullSafe(bidResponse.getSeatbid())) {
-            for (final Bid bid : nullSafe(seatBid.getBid())) {
+        for (SeatBid seatBid : ListUtils.emptyIfNull(bidResponse.getSeatbid())) {
+            for (Bid bid : ListUtils.emptyIfNull(seatBid.getBid())) {
                 if (bid == null || bid.getPrice() == null) {
                     continue;
                 }
@@ -166,9 +177,6 @@ public class IntentiqIdentityAuctionResponseHook implements AuctionResponseHook 
         return candidate.bid().getPrice().compareTo(current.bid().getPrice()) > 0 ? candidate : current;
     }
 
-    private record SeatBidRef(String seat, Bid bid) {
-    }
-
     private void report(IntentiqIdentityProperties properties,
                         String dpi,
                         BidRequest bidRequest,
@@ -177,6 +185,7 @@ public class IntentiqIdentityAuctionResponseHook implements AuctionResponseHook 
                         String currency,
                         String abTestUuid,
                         Long terminationCause) {
+
         final Map<String, Object> rdata = new LinkedHashMap<>();
         put(rdata, RdataField.BIDDER_CODE, bidderCode);
         put(rdata, RdataField.PARTNER_ID, dpi);
@@ -200,17 +209,17 @@ public class IntentiqIdentityAuctionResponseHook implements AuctionResponseHook 
             putIfPresent(rdata, RdataField.UA, device.getUa());
         }
 
-        final long timeout = properties.getReportsTimeout() != null
-                ? properties.getReportsTimeout()
-                : DEFAULT_TIMEOUT_MS;
+        final Long configuredTimeout = properties.getReportsTimeout();
+        final long timeout = configuredTimeout != null ? configuredTimeout : DEFAULT_TIMEOUT_MS;
         httpClient.get(reportUrl(properties, dpi, rdata), HttpUtil.headers(), timeout)
                 .onSuccess(response -> {
-                    if (response.getStatusCode() >= 200 && response.getStatusCode() < 300) {
+                    final int statusCode = response.getStatusCode();
+                    if (statusCode >= 200 && statusCode < 300) {
                         metrics.impressionReported(dpi);
                     } else {
                         metrics.impressionError(dpi);
-                        conditionalLogger.warn("IntentIQ impression report answered HTTP "
-                                + response.getStatusCode(), LOG_SAMPLING_RATE);
+                        conditionalLogger.warn(
+                                "IntentIQ impression report answered HTTP " + statusCode, LOG_SAMPLING_RATE);
                     }
                 })
                 .onFailure(throwable -> {
@@ -220,35 +229,8 @@ public class IntentiqIdentityAuctionResponseHook implements AuctionResponseHook 
                 });
     }
 
-    private String reportUrl(IntentiqIdentityProperties properties, String dpi, Map<String, Object> rdata) {
-        final String endpoint = properties.getReportsEndpoint();
-        return endpoint
-                + (endpoint.contains("?") ? "&" : "?")
-                + IiqParam.AT.key() + "=45"
-                + "&" + IiqParam.RTYPE.key() + "=1"
-                + "&" + IiqParam.SOURCE.key() + "=" + SOURCE_PBJV
-                + "&" + IiqParam.DPI.key() + "=" + encodeComponent(dpi)
-                + "&" + IiqParam.RDATA.key() + "=" + encodeComponent(mapper.encodeToString(rdata));
-    }
-
-    private static String resolveRef(BidRequest bidRequest) {
-        if (bidRequest == null) {
-            return null;
-        }
-        final Site site = bidRequest.getSite();
-        if (site != null) {
-            return StringUtils.isNotBlank(site.getDomain()) ? site.getDomain() : site.getPage();
-        }
-        final App app = bidRequest.getApp();
-        if (app != null) {
-            return StringUtils.isNotBlank(app.getBundle()) ? app.getBundle() : app.getName();
-        }
-        return null;
-    }
-
-    private static BidRequest bidRequest(AuctionInvocationContext invocationContext) {
-        final AuctionContext auctionContext = invocationContext.auctionContext();
-        return auctionContext != null ? auctionContext.getBidRequest() : null;
+    private static void put(Map<String, Object> map, RdataField field, Object value) {
+        map.put(field.key(), value);
     }
 
     private static void appendOriginalBid(Map<String, Object> rdata, Bid bid) {
@@ -266,30 +248,40 @@ public class IntentiqIdentityAuctionResponseHook implements AuctionResponseHook 
         }
     }
 
-    private static void put(Map<String, Object> map, RdataField field, Object value) {
-        map.put(field.key(), value);
-    }
-
     private static void putIfPresent(Map<String, Object> map, RdataField field, String value) {
         if (StringUtils.isNotBlank(value)) {
             map.put(field.key(), value);
         }
     }
 
-    private static <T> List<T> nullSafe(List<T> list) {
-        return list != null ? list : List.of();
+    private static String resolveRef(BidRequest bidRequest) {
+        if (bidRequest == null) {
+            return null;
+        }
+        final Site site = bidRequest.getSite();
+        if (site != null) {
+            return StringUtils.isNotBlank(site.getDomain()) ? site.getDomain() : site.getPage();
+        }
+        final App app = bidRequest.getApp();
+        if (app != null) {
+            return StringUtils.isNotBlank(app.getBundle()) ? app.getBundle() : app.getName();
+        }
+        return null;
+    }
+
+    private String reportUrl(IntentiqIdentityProperties properties, String dpi, Map<String, Object> rdata) {
+        final String endpoint = properties.getReportsEndpoint();
+        return endpoint
+                + (endpoint.contains("?") ? "&" : "?")
+                + IiqParam.AT.key() + "=45"
+                + "&" + IiqParam.RTYPE.key() + "=1"
+                + "&" + IiqParam.SOURCE.key() + "=" + SOURCE_PBJV
+                + "&" + IiqParam.DPI.key() + "=" + encodeComponent(dpi)
+                + "&" + IiqParam.RDATA.key() + "=" + encodeComponent(mapper.encodeToString(rdata));
     }
 
     private static String encodeComponent(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
-    }
-
-    private static InvocationResult<AuctionResponsePayload> noAction(List<String> debugMessages) {
-        return InvocationResultImpl.<AuctionResponsePayload>builder()
-                .status(InvocationStatus.success)
-                .action(InvocationAction.no_action)
-                .debugMessages(debugMessages)
-                .build();
     }
 
     @Override
@@ -297,7 +289,9 @@ public class IntentiqIdentityAuctionResponseHook implements AuctionResponseHook 
         return CODE;
     }
 
-    /** Field names of the impression-report {@code rdata} JSON object sent to the IntentIQ S2S API. */
+    private record SeatBidRef(String seat, Bid bid) {
+    }
+
     private enum RdataField {
 
         BIDDER_CODE("bidderCode"),

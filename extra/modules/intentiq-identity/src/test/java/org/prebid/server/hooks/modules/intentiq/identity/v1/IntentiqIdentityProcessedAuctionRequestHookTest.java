@@ -111,7 +111,6 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         when(invocationContext.accountConfig()).thenReturn(MAPPER.mapper().createObjectNode());
     }
 
-    // Counter-asserting tests all run with partner id "123"; metrics are suffixed with the dpi.
     private long counter(String name) {
         return metricRegistry.counter("modules.module.intentiq-identity.custom." + name + "_123").getCount();
     }
@@ -122,6 +121,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
 
     private IntentiqIdentityProcessedAuctionRequestHook target(String apiEndpoint, String partnerId,
                                                                IdentityCache cache) {
+
         final IntentiqIdentityProperties properties = new IntentiqIdentityProperties();
         properties.setApiEndpoint(apiEndpoint);
         properties.setPartnerId(partnerId);
@@ -161,7 +161,6 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
     @Test
     public void callShouldFallBackToGlobalPropertiesWhenAccountConfigIsNull() {
         // given — host-level-only config: no account override, so accountConfig() is null in production
-        // (JsonMergePatch rejects a null patch, which previously failed the whole hook invocation).
         givenResponse(EIDS_BODY);
         when(invocationContext.accountConfig()).thenReturn(null);
         final AuctionRequestPayload payload = AuctionRequestPayloadImpl.of(BidRequest.builder().build());
@@ -1122,8 +1121,6 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         assertThat(second.result().action()).isEqualTo(InvocationAction.update);
     }
 
-    // --- partner id from the request (ext.intentiq.partnerId) ---------------------------------------
-
     @Test
     public void callShouldUseAnAllowedRequestPartnerIdForTheCallTheCacheScopeTheMetricsAndTheContext() {
         // given
@@ -1326,6 +1323,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
     private IntentiqIdentityProcessedAuctionRequestHook targetWithAllowlist(String partnerId,
                                                                            List<String> allowed,
                                                                            IdentityCache cache) {
+
         final IntentiqIdentityProperties properties = new IntentiqIdentityProperties();
         properties.setApiEndpoint(API_ENDPOINT);
         properties.setPartnerId(partnerId);
@@ -1357,6 +1355,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
 
     private static BidRequest applyUpdate(InvocationResult<AuctionRequestPayload> result,
                                           AuctionRequestPayload payload) {
+
         final PayloadUpdate<AuctionRequestPayload> update = result.payloadUpdate();
         return update.apply(payload).bidRequest();
     }

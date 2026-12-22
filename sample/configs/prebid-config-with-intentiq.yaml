@@ -5,18 +5,16 @@ adapters:
     endpoint: http://localhost:9099/bidder
   appnexus:
     enabled: true
-  ix:
+  criteo:
     enabled: true
   openx:
     enabled: true
   pubmatic:
     enabled: true
-  rubicon:
+  magnite:
     enabled: true
 metrics:
   prefix: prebid
-  # JVM/system health (free memory, GC) is collected at the deployment level (JMX/process exporter),
-  # not by this module — keeps the shippable module free of server-level concerns.
   prometheus:
     enabled: true
     port: 9090

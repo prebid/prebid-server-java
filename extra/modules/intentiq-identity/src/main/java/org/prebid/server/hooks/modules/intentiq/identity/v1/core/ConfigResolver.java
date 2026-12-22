@@ -9,11 +9,6 @@ import org.prebid.server.json.JsonMerger;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * Resolves effective module properties for a request by merging the account-level config
- * (from {@code AuctionInvocationContext.accountConfig()}) over the host-level (global) properties.
- * Mirrors the optable-targeting module's resolver.
- */
 public class ConfigResolver {
 
     private final ObjectMapper mapper;
@@ -29,8 +24,6 @@ public class ConfigResolver {
     }
 
     public IntentiqIdentityProperties resolve(ObjectNode accountConfig) {
-        // With host-level-only config (no account override) accountConfig is null; JsonMergePatch
-        // rejects a null patch ("input cannot be null"), so short-circuit to the global properties.
         if (accountConfig == null || accountConfig.isEmpty()) {
             return globalProperties;
         }

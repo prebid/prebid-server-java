@@ -14,18 +14,6 @@ import org.prebid.server.hooks.v1.auction.AuctionInvocationContext;
 
 import java.util.Objects;
 
-/**
- * Applies the host's and account's activity controls to the module's calls to IntentIQ, as component
- * {@code general} named {@code intentiq-identity}
- * (see https://docs.prebid.org/prebid-server/features/pbs-activitycontrols.html).
- *
- * <ul>
- *     <li>{@code enrichUfpd} - the resolution call is made only when the module may add ids to {@code user.eids}.</li>
- *     <li>{@code reportAnalytics} - the impression report is sent only when allowed.</li>
- *     <li>{@code transmitUfpd}, {@code transmitEids}, {@code transmitPreciseGeo} - the data of both calls is
- *     read from the request after the core's {@link UserFpdActivityMask} removed what may not be sent.</li>
- * </ul>
- */
 public class ActivityControls {
 
     private static final ActivityInvocationPayload COMPONENT =
@@ -49,7 +37,11 @@ public class ActivityControls {
         return activityInfrastructure.isAllowed(activity, payload);
     }
 
-    /** The request with the user data, eids and precise geo the module may not transmit masked. */
+    private static ActivityInfrastructure activityInfrastructure(AuctionInvocationContext invocationContext) {
+        final AuctionContext auctionContext = invocationContext.auctionContext();
+        return auctionContext != null ? auctionContext.getActivityInfrastructure() : null;
+    }
+
     public BidRequest maskForTransmission(AuctionInvocationContext invocationContext, BidRequest bidRequest) {
         if (bidRequest == null) {
             return null;
@@ -67,11 +59,5 @@ public class ActivityControls {
                 .device(userFpdActivityMask.maskDevice(
                         bidRequest.getDevice(), disallowTransmitUfpd, disallowTransmitGeo))
                 .build();
-    }
-
-    // The core always sets it on an auction; it is absent only in a context built without one.
-    private static ActivityInfrastructure activityInfrastructure(AuctionInvocationContext invocationContext) {
-        final AuctionContext auctionContext = invocationContext.auctionContext();
-        return auctionContext != null ? auctionContext.getActivityInfrastructure() : null;
     }
 }

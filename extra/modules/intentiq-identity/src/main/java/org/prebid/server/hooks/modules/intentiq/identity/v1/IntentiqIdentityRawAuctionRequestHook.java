@@ -13,12 +13,6 @@ import org.prebid.server.hooks.v1.auction.AuctionInvocationContext;
 import org.prebid.server.hooks.v1.auction.AuctionRequestPayload;
 import org.prebid.server.hooks.v1.auction.RawAuctionRequestHook;
 
-/**
- * Runs at the {@code raw-auction-request} stage, the first stage after the request is parsed. It takes
- * {@code ext.intentiq} out of the request and keeps the requested partner id in the module context, so no
- * later stage, bidder, analytics adapter or debug output ever sees it. It does no I/O, so it cannot reach
- * its timeout.
- */
 public class IntentiqIdentityRawAuctionRequestHook implements RawAuctionRequestHook {
 
     public static final String CODE = "intentiq-identity-raw-auction-request-hook";
@@ -26,6 +20,7 @@ public class IntentiqIdentityRawAuctionRequestHook implements RawAuctionRequestH
     @Override
     public Future<InvocationResult<AuctionRequestPayload>> call(AuctionRequestPayload auctionRequestPayload,
                                                                 AuctionInvocationContext invocationContext) {
+
         final BidRequest bidRequest = auctionRequestPayload.bidRequest();
         if (!PartnerIdResolver.hasRequestField(bidRequest)) {
             return Future.succeededFuture(InvocationResultImpl.<AuctionRequestPayload>builder()
@@ -35,7 +30,6 @@ public class IntentiqIdentityRawAuctionRequestHook implements RawAuctionRequestH
                     .build());
         }
 
-        // A partner id the entrypoint hook read from ext.prebid.intentiq wins over ext.intentiq
         final String partnerId = invocationContext.moduleContext() instanceof RequestPartnerContext early
                 && early.partnerId() != null
                 ? early.partnerId()

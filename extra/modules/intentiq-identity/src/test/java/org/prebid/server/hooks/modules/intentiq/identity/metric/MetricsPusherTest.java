@@ -221,7 +221,6 @@ public class MetricsPusherTest {
         verify(httpClient, times(1)).post(anyString(), any(), anyString(), anyLong());
         assertThat(registry.counter(PREFIX + "custom.push.skipped").getCount()).isEqualTo(1);
 
-        // and when the first push ends, the next tick sends again
         pending.complete(HttpClientResponse.of(204, null, null));
         target.push();
         verify(httpClient, times(2)).post(anyString(), any(), anyString(), anyLong());

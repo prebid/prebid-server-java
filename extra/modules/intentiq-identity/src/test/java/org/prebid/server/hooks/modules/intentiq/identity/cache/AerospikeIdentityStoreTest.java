@@ -6,13 +6,20 @@ import com.aerospike.client.IAerospikeClient;
 import com.aerospike.client.Key;
 import com.aerospike.client.Record;
 import com.aerospike.client.ResultCode;
-import com.aerospike.client.async.EventLoops;
+import com.aerospike.client.async.EventLoopType;
+import com.aerospike.client.async.EventPolicy;
+import com.aerospike.client.async.NettyEventLoops;
 import com.aerospike.client.listener.DeleteListener;
 import com.aerospike.client.listener.RecordListener;
 import com.aerospike.client.listener.WriteListener;
 import com.aerospike.client.policy.Policy;
 import com.aerospike.client.policy.WritePolicy;
+import io.vertx.core.Context;
 import io.vertx.core.Future;
+import io.vertx.core.Vertx;
+import io.vertx.core.internal.ContextInternal;
+import io.vertx.core.internal.VertxInternal;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,11 +28,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,14 +45,23 @@ public class AerospikeIdentityStoreTest {
     @Mock
     private IAerospikeClient client;
 
-    @Mock
-    private EventLoops eventLoops;
+    private Vertx vertx;
+
+    private NettyEventLoops eventLoops;
 
     private AerospikeIdentityStore target;
 
     @BeforeEach
     public void setUp() {
-        target = new AerospikeIdentityStore(client, eventLoops, "ns", "iiq", 100);
+        vertx = Vertx.vertx();
+        eventLoops = new NettyEventLoops(
+                new EventPolicy(), ((VertxInternal) vertx).nettyEventLoopGroup(), EventLoopType.NETTY_NIO);
+        target = new AerospikeIdentityStore(client, eventLoops, vertx, "ns", "iiq", 100);
+    }
+
+    @AfterEach
+    public void tearDown() {
+        vertx.close();
     }
 
     @Test
@@ -73,8 +93,10 @@ public class AerospikeIdentityStoreTest {
             return null;
         }).when(client).get(any(), any(RecordListener.class), any(Policy.class), any(Key.class), eq("v"));
 
-        // when and then
+        // when
         final Future<String> result = target.get("key");
+
+        // then
         assertThat(result.succeeded()).isTrue();
         assertThat(result.result()).isNull();
     }
@@ -89,6 +111,42 @@ public class AerospikeIdentityStoreTest {
 
         // when and then
         assertThat(target.get("key").failed()).isTrue();
+    }
+
+    @Test
+    public void getShouldUseEventLoopOfCallerContext() {
+        // given
+        final ContextInternal context = (ContextInternal) vertx.getOrCreateContext();
+
+        // when
+        context.runOnContext(ignored -> target.get("key"));
+
+        // then
+        verify(client, timeout(5000)).get(
+                same(eventLoops.get(context.nettyEventLoop())),
+                any(RecordListener.class),
+                any(Policy.class),
+                any(Key.class),
+                eq("v"));
+    }
+
+    @Test
+    public void getShouldCompleteOnCallerContext() throws Exception {
+        // given
+        doAnswer(invocation -> {
+            new Thread(() -> invocation.<RecordListener>getArgument(1).onSuccess(null, null)).start();
+            return null;
+        }).when(client).get(any(), any(RecordListener.class), any(Policy.class), any(Key.class), eq("v"));
+
+        final Context context = vertx.getOrCreateContext();
+        final CompletableFuture<Context> completionContext = new CompletableFuture<>();
+
+        // when
+        context.runOnContext(ignored -> target.get("key")
+                .onComplete(result -> completionContext.complete(Vertx.currentContext())));
+
+        // then
+        assertThat(completionContext.get(5, TimeUnit.SECONDS)).isSameAs(context);
     }
 
     @Test
@@ -125,7 +183,7 @@ public class AerospikeIdentityStoreTest {
     }
 
     @Test
-    public void deleteShouldSucceedWhetherOrNotTheRecordExisted() {
+    public void deleteShouldSucceedWhenRecordDidNotExist() {
         // given
         doAnswer(invocation -> {
             invocation.<DeleteListener>getArgument(1).onSuccess(invocation.getArgument(3), false);
@@ -137,19 +195,30 @@ public class AerospikeIdentityStoreTest {
     }
 
     @Test
-    public void expirationSecondsShouldNeverBeBelowOneSecond() {
+    public void expirationSecondsShouldReturnOneSecondWhenTtlIsBelowOneSecond() {
+        // when and then
         assertThat(AerospikeIdentityStore.expirationSeconds(1L)).isEqualTo(1);
+    }
+
+    @Test
+    public void expirationSecondsShouldReturnOneSecondWhenTtlIsZero() {
+        // when and then
         assertThat(AerospikeIdentityStore.expirationSeconds(0L)).isEqualTo(1);
+    }
+
+    @Test
+    public void expirationSecondsShouldReturnWholeSeconds() {
+        // when and then
         assertThat(AerospikeIdentityStore.expirationSeconds(60_000L)).isEqualTo(60);
     }
 
     @Test
-    public void closeShouldCloseClientAndEventLoops() {
+    public void closeShouldCloseClientAndKeepVertxEventLoopsRunning() {
         // when
         target.close();
 
         // then
         verify(client).close();
-        verify(eventLoops).close();
+        assertThat(((VertxInternal) vertx).nettyEventLoopGroup().isShuttingDown()).isFalse();
     }
 }

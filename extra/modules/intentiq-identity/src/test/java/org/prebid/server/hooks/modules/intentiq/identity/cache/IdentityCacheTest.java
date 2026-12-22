@@ -14,6 +14,7 @@ import org.prebid.server.hooks.modules.intentiq.identity.metric.IntentiqIdentity
 import org.prebid.server.json.JacksonMapper;
 import org.prebid.server.json.ObjectMapperProvider;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -32,8 +33,6 @@ public class IdentityCacheTest {
 
     private static final JacksonMapper MAPPER = new JacksonMapper(ObjectMapperProvider.mapper());
 
-    // defaultTtl 12h, firstParty ceiling 24h, thirdParty ceiling 12h, device ceiling 1h, negative 2min,
-    // in-progress 60s
     private static final CacheTtlPolicy POLICY =
             new CacheTtlPolicy(43_200_000L, 86_400_000L, 43_200_000L, 3_600_000L, 120_000L, 60_000L);
 
@@ -439,8 +438,13 @@ public class IdentityCacheTest {
         // given
         lenient().when(store.put(any(), any(), anyLong())).thenReturn(Future.succeededFuture());
         when(store.get("iiq:uid-1")).thenReturn(Future.succeededFuture(MAPPER.encodeToString(
-                IdentityCache.CacheEntry.of(List.of(), true, false, System.currentTimeMillis() + 60_000L,
-                        "S2S_neg", 41L))));
+                IdentityCache.CacheEntry.builder()
+                        .eids(Collections.emptyList())
+                        .negative(true)
+                        .exp(System.currentTimeMillis() + 60_000L)
+                        .abTestUuid("S2S_neg")
+                        .tc(41L)
+                        .build())));
 
         // when
         final CacheResult result = target.get(List.of(IIQ)).result();
@@ -513,14 +517,22 @@ public class IdentityCacheTest {
     }
 
     private String positiveEntry(long exp) {
-        return MAPPER.encodeToString(IdentityCache.CacheEntry.of(eids, false, false, exp, null, null));
+        return MAPPER.encodeToString(IdentityCache.CacheEntry.builder().eids(eids).exp(exp).build());
     }
 
     private String negativeEntry(long exp) {
-        return MAPPER.encodeToString(IdentityCache.CacheEntry.of(List.of(), true, false, exp, null, null));
+        return MAPPER.encodeToString(IdentityCache.CacheEntry.builder()
+                .eids(Collections.emptyList())
+                .negative(true)
+                .exp(exp)
+                .build());
     }
 
     private String inProgressEntry(long exp) {
-        return MAPPER.encodeToString(IdentityCache.CacheEntry.of(List.of(), false, true, exp, null, null));
+        return MAPPER.encodeToString(IdentityCache.CacheEntry.builder()
+                .eids(Collections.emptyList())
+                .inProgress(true)
+                .exp(exp)
+                .build());
     }
 }

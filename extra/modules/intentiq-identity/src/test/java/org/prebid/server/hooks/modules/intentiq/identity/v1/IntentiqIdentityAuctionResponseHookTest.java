@@ -165,6 +165,7 @@ public class IntentiqIdentityAuctionResponseHookTest {
 
     private IntentiqIdentityAuctionResponseHook targetWithAllowlist(String reportsEndpoint, String partnerId,
                                                                     List<String> allowed) {
+
         final IntentiqIdentityProperties properties = new IntentiqIdentityProperties();
         properties.setReportsEndpoint(reportsEndpoint);
         properties.setPartnerId(partnerId);

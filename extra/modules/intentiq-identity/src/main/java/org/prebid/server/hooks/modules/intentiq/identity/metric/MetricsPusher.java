@@ -18,6 +18,7 @@ import org.prebid.server.log.Logger;
 import org.prebid.server.log.LoggerFactory;
 import org.prebid.server.vertx.httpclient.HttpClient;
 
+import java.net.InetAddress;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -25,16 +26,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Sends the module's metrics ({@code modules.module.intentiq-identity.*}) to IntentIQ on a fixed interval, as
- * one POST in the Prometheus text format with a bearer token.
- *
- * <p>Built so that it can never hurt the server: the push runs on a Vert.x timer through the async HTTP
- * client with its own timeout, a push still running makes the next tick skip, and a failed push is
- * dropped (no queue, no retry), so nothing builds up in memory. Values are cumulative; a counter that
- * resets on read (the core's {@code flushingCounter}) is skipped, so the server's own reporters are
- * never disturbed.
- */
 public class MetricsPusher {
 
     private static final Logger logger = LoggerFactory.getLogger(MetricsPusher.class);
@@ -84,7 +75,6 @@ public class MetricsPusher {
         this.timeoutMs = timeoutMs;
     }
 
-    /** Starts the periodic push; the first one goes out after one interval. Returns this for wiring. */
     public MetricsPusher start() {
         vertx.setPeriodic(intervalMs, ignored -> push());
         return this;
@@ -189,7 +179,6 @@ public class MetricsPusher {
                 .add(CONTENT_TYPE_HEADER, CONTENT_TYPE);
     }
 
-    /** Derives the instance label: the configured value, else the HOSTNAME variable, else the host name. */
     public static String resolveInstance(String configured) {
         if (StringUtils.isNotBlank(configured)) {
             return configured;
@@ -199,7 +188,7 @@ public class MetricsPusher {
             return hostname;
         }
         try {
-            return java.net.InetAddress.getLocalHost().getHostName();
+            return InetAddress.getLocalHost().getHostName();
         } catch (Exception e) {
             return "unknown";
         }

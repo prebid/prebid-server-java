@@ -8,18 +8,6 @@ import org.prebid.server.proto.openrtb.ext.request.ExtRequest;
 
 import java.util.List;
 
-/**
- * Picks the IntentIQ partner id (dpi) of one auction.
- *
- * <p>A host can send the partner id in the bid request as {@code ext.prebid.intentiq.partnerId} (read by the
- * entrypoint hook, since PBS drops unknown {@code ext.prebid} fields) or {@code ext.intentiq.partnerId}, as a
- * string or a number. It is used only when it is listed in {@code allowed-partner-ids}, so a caller can never act as a
- * partner the host did not list. Otherwise, or when the request carries none, the configured
- * {@code partner-id} (account level over host level) is used.
- *
- * <p>The {@code ext.intentiq} object is meant for this module only: {@link #withoutRequestField} removes it
- * before the request goes to the bidders.
- */
 public final class PartnerIdResolver {
 
     public static final String EXT_FIELD = "intentiq";
@@ -28,18 +16,10 @@ public final class PartnerIdResolver {
     private PartnerIdResolver() {
     }
 
-    /**
-     * @param partnerId       the partner id to use, or null when there is none
-     * @param requestRejected true when the request carried a partner id that is not in the allowlist
-     */
-    public record Resolved(String partnerId, boolean requestRejected) {
-    }
-
     public static Resolved resolve(IntentiqIdentityProperties properties, BidRequest bidRequest) {
         return resolve(properties, fromRequest(bidRequest));
     }
 
-    /** @param requested the partner id the request asked for (already trimmed), or null */
     public static Resolved resolve(IntentiqIdentityProperties properties, String requested) {
         final String configured = StringUtils.trimToNull(properties.getPartnerId());
         if (requested == null) {
@@ -54,12 +34,15 @@ public final class PartnerIdResolver {
         return new Resolved(configured, true);
     }
 
-    /** The trimmed {@code ext.intentiq.partnerId} of the request, or null when it is missing or blank. */
     public static String fromRequest(BidRequest bidRequest) {
         return fromNode(requestField(bidRequest));
     }
 
-    /** The trimmed {@code partnerId} of an {@code intentiq} object, or null when it is missing or blank. */
+    private static JsonNode requestField(BidRequest bidRequest) {
+        final ExtRequest ext = bidRequest != null ? bidRequest.getExt() : null;
+        return ext != null ? ext.getProperty(EXT_FIELD) : null;
+    }
+
     public static String fromNode(JsonNode intentiq) {
         final JsonNode partnerId = intentiq != null ? intentiq.get(PARTNER_ID_FIELD) : null;
         if (partnerId == null || !(partnerId.isTextual() || partnerId.isIntegralNumber())) {
@@ -74,7 +57,6 @@ public final class PartnerIdResolver {
         return ext != null && ext.containsProperty(EXT_FIELD);
     }
 
-    /** A copy of the request without {@code ext.intentiq}; the request itself is not changed. */
     public static BidRequest withoutRequestField(BidRequest bidRequest) {
         if (!hasRequestField(bidRequest)) {
             return bidRequest;
@@ -87,8 +69,6 @@ public final class PartnerIdResolver {
         return bidRequest.toBuilder().ext(stripped).build();
     }
 
-    private static JsonNode requestField(BidRequest bidRequest) {
-        final ExtRequest ext = bidRequest != null ? bidRequest.getExt() : null;
-        return ext != null ? ext.getProperty(EXT_FIELD) : null;
+    public record Resolved(String partnerId, boolean requestRejected) {
     }
 }
