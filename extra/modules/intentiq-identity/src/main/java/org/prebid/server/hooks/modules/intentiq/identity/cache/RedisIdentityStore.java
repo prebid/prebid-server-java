@@ -3,17 +3,20 @@ package org.prebid.server.hooks.modules.intentiq.identity.cache;
 import io.vertx.core.Future;
 import io.vertx.redis.client.RedisAPI;
 import io.vertx.redis.client.Response;
-import lombok.RequiredArgsConstructor;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
-@RequiredArgsConstructor
 public class RedisIdentityStore implements IdentityStore {
 
     private static final String EVICTED_KEYS_FIELD = "evicted_keys:";
 
     private final RedisAPI redis;
+
+    public RedisIdentityStore(RedisAPI redis) {
+        this.redis = Objects.requireNonNull(redis);
+    }
 
     @Override
     public Future<String> get(String key) {

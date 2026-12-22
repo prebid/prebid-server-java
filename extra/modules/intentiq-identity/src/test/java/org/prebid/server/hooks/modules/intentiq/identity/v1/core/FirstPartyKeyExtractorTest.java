@@ -41,7 +41,7 @@ public class FirstPartyKeyExtractorTest {
         // when
         final List<CacheKey> keys = target.candidateKeys(bidRequest, "dpi");
 
-        // then — iiq, pubcid, maid, other eid; no device composite while a stronger id is present
+        // then
         assertThat(keys).containsExactly(
                 new CacheKey(SCOPE + "iiq:iiq-1", KeyType.THIRD_PARTY),
                 new CacheKey(SCOPE + "pubcid:pub-1", KeyType.FIRST_PARTY),
@@ -51,7 +51,7 @@ public class FirstPartyKeyExtractorTest {
 
     @Test
     public void shouldNormalizeUserAgentInDeviceCompositeRatherThanUseRawString() {
-        // given — a real iPhone Safari UA
+        // given
         final String rawUa = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
                 + "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
         final BidRequest bidRequest = BidRequest.builder()
@@ -64,7 +64,7 @@ public class FirstPartyKeyExtractorTest {
                 .findFirst()
                 .orElseThrow();
 
-        // then — normalized OS/browser/device tokens, never the raw UA string
+        // then
         assertThat(deviceKey.key())
                 .startsWith(SCOPE + "dev:")
                 .endsWith("_1.2.3.4")
@@ -80,7 +80,7 @@ public class FirstPartyKeyExtractorTest {
                 .user(User.builder().eids(singletonList(eid("sharedid.org", "s-1"))).build())
                 .build();
 
-        // when / then
+        // when and then
         assertThat(target.candidateKeys(bidRequest, "dpi"))
                 .containsExactly(new CacheKey(SCOPE + "pubcid:s-1", KeyType.FIRST_PARTY));
     }
@@ -92,7 +92,7 @@ public class FirstPartyKeyExtractorTest {
                 .device(Device.builder().ifa("ifa-1").lmt(1).build())
                 .build();
 
-        // when / then — only the device composite remains, no maid: key
+        // when and then
         assertThat(target.candidateKeys(bidRequest, "dpi"))
                 .extracting(CacheKey::key)
                 .doesNotContain(SCOPE + "maid:ifa-1");
@@ -105,7 +105,7 @@ public class FirstPartyKeyExtractorTest {
                 .device(Device.builder().ifa("rida-abc").devicetype(3).build())
                 .build();
 
-        // when / then
+        // when and then
         assertThat(target.candidateKeys(bidRequest, "dpi"))
                 .extracting(CacheKey::key)
                 .contains(SCOPE + "maid:RIDA-ABC");
@@ -113,19 +113,19 @@ public class FirstPartyKeyExtractorTest {
 
     @Test
     public void shouldDeduplicateRepeatedKeys() {
-        // given — same pubcid id twice
+        // given
         final BidRequest bidRequest = BidRequest.builder()
                 .user(User.builder().eids(List.of(eid("pubcid.org", "dup"), eid("pubcid.org", "dup"))).build())
                 .build();
 
-        // when / then
+        // when and then
         assertThat(target.candidateKeys(bidRequest, "dpi"))
                 .containsExactly(new CacheKey(SCOPE + "pubcid:dup", KeyType.FIRST_PARTY));
     }
 
     @Test
     public void shouldCapNumberOfKeys() {
-        // given — extractor capped at 2
+        // given
         final FirstPartyKeyExtractor capped = new FirstPartyKeyExtractor(2);
         final BidRequest bidRequest = BidRequest.builder()
                 .user(User.builder().eids(List.of(
@@ -135,7 +135,7 @@ public class FirstPartyKeyExtractorTest {
                         .build())
                 .build();
 
-        // when / then — only the two highest-priority keys survive
+        // when and then
         assertThat(capped.candidateKeys(bidRequest, "dpi"))
                 .containsExactly(
                         new CacheKey(SCOPE + "iiq:iiq-1", KeyType.THIRD_PARTY),
@@ -148,7 +148,7 @@ public class FirstPartyKeyExtractorTest {
 
     @Test
     public void candidateKeysShouldNotKeyOnAllZeroIfa() {
-        // given — every ATT-denied iOS device sends this value, often with lmt=0
+        // given
         final BidRequest bidRequest = BidRequest.builder()
                 .device(Device.builder().ifa("00000000-0000-0000-0000-000000000000").lmt(0)
                         .ua("UA").ip("1.2.3.4").build())
@@ -173,7 +173,7 @@ public class FirstPartyKeyExtractorTest {
                 .device(Device.builder().ua("UA").ip("1.2.3.4").build())
                 .build();
 
-        // when / then
+        // when and then
         assertThat(target.candidateKeys(bidRequest, "dpi")).extracting(CacheKey::type)
                 .containsExactly(KeyType.FIRST_PARTY);
         assertThat(target.candidateKeys(anonymous, "dpi"))
@@ -187,7 +187,7 @@ public class FirstPartyKeyExtractorTest {
                 .device(Device.builder().ifa("ifa-1").lmt(1).ip("1.2.3.4").build())
                 .build();
 
-        // when / then
+        // when and then
         assertThat(target.candidateKeys(bidRequest, "dpi"))
                 .containsExactly(new CacheKey(SCOPE + "dev:1.2.3.4", KeyType.DEVICE));
     }
@@ -199,14 +199,14 @@ public class FirstPartyKeyExtractorTest {
                 .user(User.builder().eids(singletonList(eid("pubcid.org", "p"))).build())
                 .build();
 
-        // when / then
+        // when and then
         assertThat(target.candidateKeys(bidRequest, "111").getFirst().key())
                 .isNotEqualTo(target.candidateKeys(bidRequest, "222").getFirst().key());
     }
 
     @Test
     public void shouldScopeKeysByPrivacySignals() {
-        // given — the same user before and after opting out
+        // given
         final User user = User.builder().eids(singletonList(eid("pubcid.org", "p"))).build();
         final BidRequest before = BidRequest.builder().user(user)
                 .regs(Regs.builder().usPrivacy("1YNN").build()).build();
@@ -219,7 +219,7 @@ public class FirstPartyKeyExtractorTest {
                 .user(user.toBuilder().consent("CONSENT-A").build())
                 .regs(Regs.builder().gdpr(1).build()).build();
 
-        // when / then
+        // when and then
         assertThat(target.candidateKeys(before, "dpi").getFirst().key())
                 .isNotEqualTo(target.candidateKeys(after, "dpi").getFirst().key());
         assertThat(target.candidateKeys(consentBefore, "dpi").getFirst().key())

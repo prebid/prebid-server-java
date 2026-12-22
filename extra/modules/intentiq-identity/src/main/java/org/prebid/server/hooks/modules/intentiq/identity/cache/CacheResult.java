@@ -5,8 +5,12 @@ import com.iab.openrtb.request.Eid;
 import java.util.Collections;
 import java.util.List;
 
-public record CacheResult(State state, List<Eid> eids, String abTestUuid, Long terminationCause,
-                          KeyType keyType, Layer layer) {
+public record CacheResult(State state,
+                          List<Eid> eids,
+                          String abTestUuid,
+                          Long terminationCause,
+                          KeyType keyType,
+                          Layer layer) {
 
     public enum State {
         HIT,
@@ -23,8 +27,11 @@ public record CacheResult(State state, List<Eid> eids, String abTestUuid, Long t
     private static final CacheResult MISS = new CacheResult(
             State.MISS, Collections.emptyList(), null, null, null, null);
 
-    public static CacheResult hit(List<Eid> eids, String abTestUuid, Long terminationCause,
-                                  KeyType keyType, Layer layer) {
+    public static CacheResult hit(List<Eid> eids,
+                                  String abTestUuid,
+                                  Long terminationCause,
+                                  KeyType keyType,
+                                  Layer layer) {
 
         return new CacheResult(State.HIT, eids, abTestUuid, terminationCause, keyType, layer);
     }

@@ -120,7 +120,7 @@ public class IntentiqIdentityAuctionResponseHookTest {
 
     @Test
     public void callShouldResolveTheRequestPartnerIdWhenThereIsNoModuleContext() {
-        // given — the enrich hook timed out, so the request still carries ext.intentiq
+        // given
         final ExtRequest ext = ExtRequest.empty();
         ext.addProperty("intentiq", MAPPER.mapper().createObjectNode().put("partnerId", "777"));
         givenRequest(BidRequest.builder().ext(ext).build());
@@ -136,7 +136,7 @@ public class IntentiqIdentityAuctionResponseHookTest {
 
     @Test
     public void callShouldUseThePartnerIdTheRawAuctionRequestHookKeptWhenTheEnrichHookTimedOut() {
-        // given: the enrich hook timed out, so only the early hook's context is there
+        // given
         givenRequest(BidRequest.builder().build());
         when(invocationContext.moduleContext()).thenReturn(new RequestPartnerContext("777"));
         final Bid bid = Bid.builder().impid("a").price(BigDecimal.ONE).build();
@@ -163,7 +163,8 @@ public class IntentiqIdentityAuctionResponseHookTest {
         verifyNoInteractions(httpClient);
     }
 
-    private IntentiqIdentityAuctionResponseHook targetWithAllowlist(String reportsEndpoint, String partnerId,
+    private IntentiqIdentityAuctionResponseHook targetWithAllowlist(String reportsEndpoint,
+                                                                    String partnerId,
                                                                     List<String> allowed) {
 
         final IntentiqIdentityProperties properties = new IntentiqIdentityProperties();
@@ -307,7 +308,7 @@ public class IntentiqIdentityAuctionResponseHookTest {
 
     @Test
     public void callShouldReportOnlyHighestBidPerImpressionAcrossSeats() {
-        // given — two bidders bid on imp "a", one on imp "b"
+        // given
         givenRequest(BidRequest.builder().build());
         final BidResponse bidResponse = BidResponse.builder()
                 .cur("USD")
@@ -322,7 +323,7 @@ public class IntentiqIdentityAuctionResponseHookTest {
         // when
         target(REPORTS, "999").call(payload(bidResponse), invocationContext);
 
-        // then — one report per impression: imp a by the higher bidder, imp b by its only bidder
+        // then
         verify(httpClient, times(2)).get(any(), any(), anyLong());
         assertThat(urlCaptor.getAllValues()).extracting(IntentiqIdentityAuctionResponseHookTest::rdataJson)
                 .anySatisfy(rdata -> assertThat(rdata).contains("\"bidderCode\":\"high\"")

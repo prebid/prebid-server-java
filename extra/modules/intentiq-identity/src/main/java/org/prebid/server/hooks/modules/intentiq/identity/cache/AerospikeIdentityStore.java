@@ -46,7 +46,7 @@ public class AerospikeIdentityStore implements IdentityStore, AutoCloseable {
         this.set = Objects.requireNonNull(set);
         this.timeoutMs = timeoutMs;
         this.readPolicy = new Policy();
-        this.readPolicy.setTimeout(timeoutMs);
+        readPolicy.setTimeout(timeoutMs);
         this.deletePolicy = writePolicy(timeoutMs, 0);
     }
 

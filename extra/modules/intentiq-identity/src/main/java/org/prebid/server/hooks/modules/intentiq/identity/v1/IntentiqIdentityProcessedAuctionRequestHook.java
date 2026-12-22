@@ -19,6 +19,7 @@ import com.iab.openrtb.request.UserAgent;
 import io.vertx.core.Future;
 import io.vertx.core.MultiMap;
 import io.vertx.core.Promise;
+import io.vertx.core.Vertx;
 import lombok.Value;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.ListUtils;
@@ -67,6 +68,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
@@ -96,6 +98,7 @@ public class IntentiqIdentityProcessedAuctionRequestHook implements ProcessedAuc
     private final HttpClient httpClient;
     private final ActivityControls activityControls;
     private final JacksonMapper mapper;
+    private final Vertx vertx;
     private final IdentityCache cache;
     private final FirstPartyKeyExtractor keyExtractor;
     private final IntentiqIdentityMetrics metrics;
@@ -104,6 +107,7 @@ public class IntentiqIdentityProcessedAuctionRequestHook implements ProcessedAuc
     public IntentiqIdentityProcessedAuctionRequestHook(ConfigResolver configResolver,
                                                        HttpClient httpClient,
                                                        JacksonMapper mapper,
+                                                       Vertx vertx,
                                                        IdentityCache cache,
                                                        FirstPartyKeyExtractor keyExtractor,
                                                        IntentiqIdentityMetrics metrics,
@@ -113,6 +117,7 @@ public class IntentiqIdentityProcessedAuctionRequestHook implements ProcessedAuc
         this.httpClient = Objects.requireNonNull(httpClient);
         this.activityControls = Objects.requireNonNull(activityControls);
         this.mapper = Objects.requireNonNull(mapper);
+        this.vertx = Objects.requireNonNull(vertx);
         this.cache = cache;
         this.keyExtractor = Objects.requireNonNull(keyExtractor);
         this.metrics = Objects.requireNonNull(metrics);
@@ -241,23 +246,28 @@ public class IntentiqIdentityProcessedAuctionRequestHook implements ProcessedAuc
 
     private static BidRequest enrichUserEids(BidRequest bidRequest, List<Eid> resolvedEids) {
         final User user = bidRequest.getUser();
-        final User existingUser = user != null ? user : User.builder().build();
-        final List<Eid> mergedEids = new ArrayList<>();
-        final Set<String> sources = new HashSet<>();
-        for (Eid eid : ListUtils.emptyIfNull(existingUser.getEids())) {
-            mergedEids.add(eid);
-            if (eid != null && eid.getSource() != null) {
-                sources.add(eid.getSource());
-            }
-        }
+        final List<Eid> existingEids = user != null ? user.getEids() : null;
+        final User enrichedUser = Optional.ofNullable(user)
+                .map(User::toBuilder)
+                .orElseGet(User::builder)
+                .eids(mergeEids(ListUtils.emptyIfNull(existingEids), resolvedEids))
+                .build();
+        return bidRequest.toBuilder().user(enrichedUser).build();
+    }
+
+    private static List<Eid> mergeEids(List<Eid> existingEids, List<Eid> resolvedEids) {
+        final Set<String> sources = existingEids.stream()
+                .filter(Objects::nonNull)
+                .map(Eid::getSource)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(HashSet::new));
+        final List<Eid> mergedEids = new ArrayList<>(existingEids);
         for (Eid eid : resolvedEids) {
             if (eid != null && (eid.getSource() == null || sources.add(eid.getSource()))) {
                 mergedEids.add(eid);
             }
         }
-
-        final User enrichedUser = existingUser.toBuilder().eids(mergedEids).build();
-        return bidRequest.toBuilder().user(enrichedUser).build();
+        return mergedEids;
     }
 
     private Future<Resolution> resolveEids(IntentiqIdentityProperties properties,
@@ -279,11 +289,11 @@ public class IntentiqIdentityProcessedAuctionRequestHook implements ProcessedAuc
         final Future<Resolution> inFlight = claimOrJoin(keys, owned.future());
         if (inFlight != null) {
             metrics.inFlightJoined(dpi);
-            return inFlight
+            return Future.fromCompletionStage(inFlight.toCompletionStage(), vertx.getOrCreateContext())
                     .map(resolution -> resolution.withSource(
                             "the same user's call in flight on this instance (" + resolution.source() + ")"))
-                    .recover(ignored -> Future.succeededFuture(new Resolution(null, null, null,
-                            "the same user's call in flight on this instance, which failed")));
+                    .otherwise(new Resolution(
+                            null, null, null, "the same user's call in flight on this instance, which failed"));
         }
 
         owned.future().onComplete(ignored -> keys.forEach(key -> inFlightByKey.remove(key.key(), owned.future())));

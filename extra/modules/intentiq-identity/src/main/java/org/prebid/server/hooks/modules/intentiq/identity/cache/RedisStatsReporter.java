@@ -1,14 +1,16 @@
 package org.prebid.server.hooks.modules.intentiq.identity.cache;
 
+import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import org.prebid.server.hooks.modules.intentiq.identity.metric.IntentiqIdentityMetrics;
 import org.prebid.server.log.Logger;
 import org.prebid.server.log.LoggerFactory;
+import org.prebid.server.vertx.Initializable;
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
-public class RedisStatsReporter {
+public class RedisStatsReporter implements Initializable {
 
     private static final Logger logger = LoggerFactory.getLogger(RedisStatsReporter.class);
 
@@ -29,10 +31,11 @@ public class RedisStatsReporter {
         metrics.registerL2Gauges(size::get, evictions::get);
     }
 
-    public RedisStatsReporter start() {
+    @Override
+    public Future<Void> initialize() {
         poll();
         vertx.setPeriodic(pollIntervalMs, id -> poll());
-        return this;
+        return Future.succeededFuture();
     }
 
     private void poll() {

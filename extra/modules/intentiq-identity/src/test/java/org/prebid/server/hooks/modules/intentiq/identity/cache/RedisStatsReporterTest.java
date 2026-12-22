@@ -64,7 +64,7 @@ public class RedisStatsReporterTest {
         when(store.evictedKeys()).thenReturn(Future.succeededFuture(3L));
 
         // when
-        new RedisStatsReporter(store, vertx, metrics, 1000L).start();
+        new RedisStatsReporter(store, vertx, metrics, 1000L).initialize();
 
         // then
         verify(metrics).registerL2Gauges(sizeSupplierCaptor.capture(), evictionsSupplierCaptor.capture());
@@ -73,29 +73,18 @@ public class RedisStatsReporterTest {
     }
 
     @Test
-    public void startShouldPollImmediatelyAndScheduleAPeriodicPoll() {
+    public void initializeShouldPollImmediatelyAndScheduleAPeriodicPoll() {
         // given
         when(store.dbSize()).thenReturn(Future.succeededFuture(1L));
         when(store.evictedKeys()).thenReturn(Future.succeededFuture(1L));
 
         // when
-        new RedisStatsReporter(store, vertx, metrics, 1000L).start();
+        new RedisStatsReporter(store, vertx, metrics, 1000L).initialize();
 
         // then
         verify(store).dbSize();
         verify(store).evictedKeys();
         verify(vertx).setPeriodic(eq(1000L), any());
-    }
-
-    @Test
-    public void startShouldReturnSelfForFluentWiring() {
-        // given
-        when(store.dbSize()).thenReturn(Future.succeededFuture(0L));
-        when(store.evictedKeys()).thenReturn(Future.succeededFuture(0L));
-        final RedisStatsReporter target = new RedisStatsReporter(store, vertx, metrics, 1000L);
-
-        // when and then
-        assertThat(target.start()).isSameAs(target);
     }
 
     @Test
@@ -105,7 +94,7 @@ public class RedisStatsReporterTest {
         when(store.evictedKeys()).thenReturn(Future.succeededFuture(1L));
         when(vertx.setPeriodic(eq(1000L), periodicHandlerCaptor.capture())).thenReturn(1L);
 
-        new RedisStatsReporter(store, vertx, metrics, 1000L).start();
+        new RedisStatsReporter(store, vertx, metrics, 1000L).initialize();
 
         // when
         periodicHandlerCaptor.getValue().handle(1L);
@@ -123,7 +112,7 @@ public class RedisStatsReporterTest {
         when(store.evictedKeys()).thenReturn(Future.failedFuture(new RuntimeException("info down")));
 
         // when
-        new RedisStatsReporter(store, vertx, metrics, 1000L).start();
+        new RedisStatsReporter(store, vertx, metrics, 1000L).initialize();
 
         // then
         verify(metrics).registerL2Gauges(sizeSupplierCaptor.capture(), evictionsSupplierCaptor.capture());

@@ -90,7 +90,7 @@ public class IntentiqIdentityMetricsTest {
 
     @Test
     public void shouldDropOutOfRangeTerminationCauses() {
-        // when — out-of-range values emit no counter at all
+        // when
         target.terminationCause(3333, DPI);
         target.terminationCause(120088, DPI);
         target.terminationCause(49, DPI);
@@ -114,7 +114,7 @@ public class IntentiqIdentityMetricsTest {
 
     @Test
     public void shouldRecordL1L2HealthMetricsGloballyWithoutDpiSuffix() {
-        // when — shared L1/L2 health metrics carry no _<dpi> segment
+        // when
         target.l1GetError();
         target.l1PutError();
         target.l2GetError();

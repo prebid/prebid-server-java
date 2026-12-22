@@ -78,7 +78,7 @@ public class IdentityCacheTest {
         when(store.put(any(), any(), anyLong())).thenReturn(Future.succeededFuture());
         target.put(List.of(IIQ), eids, null, null, 1000L);
 
-        // when — a second write to the same key updates the existing L1 entry (exercises expireAfterUpdate)
+        // when
         target.put(List.of(IIQ), eids, null, null, 5000L);
 
         // then
@@ -92,7 +92,7 @@ public class IdentityCacheTest {
         // given
         when(store.put(any(), any(), anyLong())).thenReturn(Future.succeededFuture());
 
-        // when — cttl below every ceiling is used verbatim
+        // when
         target.put(List.of(IIQ), eids, null, null, 1000L);
 
         // then
@@ -104,7 +104,7 @@ public class IdentityCacheTest {
         // given
         when(store.put(any(), any(), anyLong())).thenReturn(Future.succeededFuture());
 
-        // when — third-party ceiling (12h) equals default, so default applies
+        // when
         target.put(List.of(IIQ), eids, null, null, 0L);
 
         // then
@@ -116,7 +116,7 @@ public class IdentityCacheTest {
         // given
         when(store.put(any(), any(), anyLong())).thenReturn(Future.succeededFuture());
 
-        // when — huge cttl on a device key is capped at the 1h device ceiling
+        // when
         target.put(List.of(DEV), eids, null, null, 999_999_999L);
 
         // then
@@ -205,7 +205,7 @@ public class IdentityCacheTest {
                 .thenReturn(Future.succeededFuture(positiveEntry(System.currentTimeMillis() + 60_000L)));
         target.get(List.of(IIQ)).result();
 
-        // when — second lookup
+        // when
         final CacheResult result = target.get(List.of(IIQ)).result();
 
         // then
@@ -215,7 +215,7 @@ public class IdentityCacheTest {
 
     @Test
     public void getShouldReturnHighestPriorityHitAndBackfillMissedKeys() {
-        // given — first (highest-priority) key misses, second hits
+        // given
         lenient().when(store.put(any(), any(), anyLong())).thenReturn(Future.succeededFuture());
         when(store.get("iiq:uid-1")).thenReturn(Future.succeededFuture(null));
         when(store.get("pubcid:p1"))
@@ -224,7 +224,7 @@ public class IdentityCacheTest {
         // when
         final CacheResult result = target.get(List.of(IIQ, PUBCID)).result();
 
-        // then — the hit is returned and the missed higher-priority key is back-filled
+        // then
         assertThat(result.state()).isEqualTo(CacheResult.State.HIT);
         assertThat(result.eids()).isEqualTo(eids);
         verify(store).put(eq("iiq:uid-1"), any(), anyLong());
@@ -232,11 +232,11 @@ public class IdentityCacheTest {
 
     @Test
     public void getShouldBackfillFromLocalHitUnderOtherKeys() {
-        // given — IIQ already in local cache, PUBCID not present anywhere
+        // given
         when(store.put(any(), any(), anyLong())).thenReturn(Future.succeededFuture());
         target.put(List.of(IIQ), eids, null, null, 60_000L);
 
-        // when — lookup with both keys hits IIQ in L1 and back-fills PUBCID
+        // when
         final CacheResult result = target.get(List.of(IIQ, PUBCID)).result();
 
         // then
@@ -273,7 +273,7 @@ public class IdentityCacheTest {
 
     @Test
     public void putNegativeShouldHonorResponseCttlAsSuppressionTtl() {
-        // given — the BE signals the suppression window via cttl on an empty/invalid response
+        // given
         when(store.put(any(), any(), anyLong())).thenReturn(Future.succeededFuture());
 
         // when
@@ -288,7 +288,7 @@ public class IdentityCacheTest {
         // given
         when(store.put(any(), any(), anyLong())).thenReturn(Future.succeededFuture());
 
-        // when — an absurd cttl is bounded by the first-party ceiling (24h)
+        // when
         target.putNegative(List.of(IIQ), null, null, 999_999_999_999L);
 
         // then
@@ -316,7 +316,7 @@ public class IdentityCacheTest {
         // when
         target.put(List.of(IIQ), eids, null, null, 1000L);
 
-        // then — local layer still serves the value without touching the store
+        // then
         assertThat(target.get(List.of(IIQ)).result().eids()).isEqualTo(eids);
         verify(store, never()).get(any());
     }
@@ -329,7 +329,7 @@ public class IdentityCacheTest {
         // when
         target.putInProgress(List.of(IIQ, PUBCID));
 
-        // then — marker written under every key with the in-progress TTL (60s)
+        // then
         verify(store).put(eq("iiq:uid-1"), any(), eq(60_000L));
         verify(store).put(eq("pubcid:p1"), any(), eq(60_000L));
     }
@@ -343,7 +343,7 @@ public class IdentityCacheTest {
         // when
         final CacheResult result = target.get(List.of(IIQ)).result();
 
-        // then — served from L1 without touching the store
+        // then
         assertThat(result.state()).isEqualTo(CacheResult.State.IN_PROGRESS);
         assertThat(result.eids()).isEmpty();
         verify(store, never()).get(any());
@@ -364,7 +364,7 @@ public class IdentityCacheTest {
 
     @Test
     public void getShouldPreferResolvedHitOverInProgressMarker() {
-        // given — highest-priority key is in progress, a lower-priority key already resolved
+        // given
         lenient().when(store.put(any(), any(), anyLong())).thenReturn(Future.succeededFuture());
         when(store.get("iiq:uid-1"))
                 .thenReturn(Future.succeededFuture(inProgressEntry(System.currentTimeMillis() + 60_000L)));
@@ -374,7 +374,7 @@ public class IdentityCacheTest {
         // when
         final CacheResult result = target.get(List.of(IIQ, PUBCID)).result();
 
-        // then — the resolved entry wins over the in-progress marker
+        // then
         assertThat(result.state()).isEqualTo(CacheResult.State.HIT);
         assertThat(result.eids()).isEqualTo(eids);
     }
@@ -387,7 +387,7 @@ public class IdentityCacheTest {
         // when
         target.get(List.of(IIQ)).result();
 
-        // then — the otherwise-swallowed L2 failure is counted, and latency is recorded regardless
+        // then
         assertThat(counter("l2.get.error")).isEqualTo(1);
         assertThat(timerCount("l2.get.latency")).isEqualTo(1);
     }
@@ -413,7 +413,7 @@ public class IdentityCacheTest {
         // when
         target.put(List.of(IIQ), eids, null, null, 60_000L);
 
-        // then — the L1 size gauge is registered and reflects the written entry
+        // then
         assertThat(gauge("l1.size")).isEqualTo(1L);
         assertThat(metricRegistry.getGauges()).containsKey(metricName("l1.eviction"));
     }
@@ -466,7 +466,7 @@ public class IdentityCacheTest {
         // when
         target.clearInProgress(List.of(IIQ, PUBCID));
 
-        // then — the next lookup is a miss, so the request retries the API
+        // then
         assertThat(target.get(List.of(IIQ, PUBCID)).result().state()).isEqualTo(CacheResult.State.MISS);
         verify(store).delete("iiq:uid-1");
         verify(store).delete("pubcid:p1");
@@ -474,7 +474,7 @@ public class IdentityCacheTest {
 
     @Test
     public void clearInProgressShouldKeepResolvedLocalEntry() {
-        // given — another request resolved the id meanwhile
+        // given
         when(store.put(any(), any(), anyLong())).thenReturn(Future.succeededFuture());
         when(store.delete(any())).thenReturn(Future.succeededFuture());
         target.put(List.of(IIQ), eids, null, null, 60_000L);
@@ -488,7 +488,7 @@ public class IdentityCacheTest {
 
     @Test
     public void getShouldTreatHungStoreAsMissAfterL2Timeout() throws Exception {
-        // given — the store never answers
+        // given
         when(store.get(any())).thenReturn(Promise.<String>promise().future());
 
         // when

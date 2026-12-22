@@ -1,7 +1,6 @@
 package org.prebid.server.hooks.modules.intentiq.identity.config;
 
 import com.codahale.metrics.MetricRegistry;
-import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.VertxOptions;
 import io.vertx.core.internal.VertxInternal;
@@ -16,6 +15,7 @@ import org.prebid.server.hooks.modules.intentiq.identity.cache.IdentityStore;
 import org.prebid.server.hooks.modules.intentiq.identity.cache.RedisIdentityStore;
 import org.prebid.server.hooks.modules.intentiq.identity.cache.RedisStatsReporter;
 import org.prebid.server.hooks.modules.intentiq.identity.metric.IntentiqIdentityMetrics;
+import org.prebid.server.hooks.modules.intentiq.identity.metric.MetricsPusher;
 import org.prebid.server.hooks.modules.intentiq.identity.metric.NoopIntentiqIdentityMetrics;
 import org.prebid.server.hooks.modules.intentiq.identity.model.config.AerospikeProperties;
 import org.prebid.server.hooks.modules.intentiq.identity.model.config.IntentiqIdentityProperties;
@@ -29,6 +29,7 @@ import org.prebid.server.hooks.modules.intentiq.identity.v1.core.ConfigResolver;
 import org.prebid.server.json.JacksonMapper;
 import org.prebid.server.json.JsonMerger;
 import org.prebid.server.json.ObjectMapperProvider;
+import org.prebid.server.vertx.Initializable;
 import org.prebid.server.vertx.httpclient.HttpClient;
 import org.springframework.beans.factory.UnsatisfiedDependencyException;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -44,7 +45,6 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 public class IntentiqIdentityConfigTest {
@@ -81,6 +81,7 @@ public class IntentiqIdentityConfigTest {
                 configResolver,
                 httpClient,
                 MAPPER,
+                vertx,
                 new IntentiqIdentityMetrics(new MetricRegistry()),
                 new IntentiqIdentityProperties(),
                 mock(UserFpdActivityMask.class),
@@ -150,8 +151,6 @@ public class IntentiqIdentityConfigTest {
     public void redisStatsReporterBeanShouldReturnReporterWhenStoreIsRedis() {
         // given
         final RedisIdentityStore store = mock(RedisIdentityStore.class);
-        when(store.dbSize()).thenReturn(Future.succeededFuture(0L));
-        when(store.evictedKeys()).thenReturn(Future.succeededFuture(0L));
 
         // when
         final RedisStatsReporter reporter = target.intentiqIdentityRedisStatsReporter(
@@ -163,7 +162,7 @@ public class IntentiqIdentityConfigTest {
 
     @Test
     public void redisStoreBeanShouldBeBuiltWhenPasswordConfigured() {
-        // given — a real Vertx is required because the Redis client casts it to VertxInternal
+        // given
         final Vertx realVertx = Vertx.vertx();
         final RedisProperties redis = new RedisProperties();
         redis.setHost("redis.internal");
@@ -182,7 +181,7 @@ public class IntentiqIdentityConfigTest {
 
     @Test
     public void redisStoreBeanShouldBeBuiltWhenTlsClusterConfigured() {
-        // given — a real Vertx is required because the Redis client casts it to VertxInternal
+        // given
         final Vertx realVertx = Vertx.vertx();
         final RedisProperties redis = new RedisProperties();
         redis.setHost("clustercfg.redis.internal");
@@ -204,7 +203,7 @@ public class IntentiqIdentityConfigTest {
 
     @Test
     public void identityStoreAndCacheBeansShouldBeBuiltWhenRedisConfigured() {
-        // given — a real Vertx is required because the Redis client casts it to VertxInternal
+        // given
         final Vertx realVertx = Vertx.vertx();
         final RedisProperties redis = new RedisProperties();
         redis.setHost("redis.internal");
@@ -298,6 +297,51 @@ public class IntentiqIdentityConfigTest {
             assertThat(context.getBeansOfType(IdentityCache.class)).isEmpty();
             assertThat(context.getBeansOfType(IntentiqIdentityModule.class)).hasSize(1);
         });
+    }
+
+    @Test
+    public void contextShouldHaveInitializableMetricsPusherWhenUrlAndTokenAreSet() {
+        // when and then
+        runWithContext(metricsPushProperties("https://push.example.com", "token"), context ->
+                assertThat(context.getBeansOfType(Initializable.class).values())
+                        .hasExactlyElementsOfTypes(MetricsPusher.class));
+    }
+
+    @Test
+    public void contextShouldHaveNoMetricsPusherWhenUrlAndTokenAreNotSet() {
+        // when and then
+        runWithContext(Collections.emptyMap(), context ->
+                assertThat(context.getBeansOfType(MetricsPusher.class)).isEmpty());
+    }
+
+    @Test
+    public void contextShouldHaveNoMetricsPusherWhenUrlIsBlank() {
+        // when and then
+        runWithContext(metricsPushProperties(" ", "token"), context ->
+                assertThat(context.getBeansOfType(MetricsPusher.class)).isEmpty());
+    }
+
+    @Test
+    public void contextShouldHaveNoMetricsPusherWhenTokenIsBlank() {
+        // when and then
+        runWithContext(metricsPushProperties("https://push.example.com", ""), context ->
+                assertThat(context.getBeansOfType(MetricsPusher.class)).isEmpty());
+    }
+
+    @Test
+    public void contextShouldHaveNoMetricsPusherWhenMetricsAreDisabled() {
+        // given
+        final Map<String, Object> properties = new HashMap<>(
+                metricsPushProperties("https://push.example.com", "token"));
+        properties.put("metrics-enabled", "false");
+
+        // when and then
+        runWithContext(properties, context ->
+                assertThat(context.getBeansOfType(MetricsPusher.class)).isEmpty());
+    }
+
+    private static Map<String, Object> metricsPushProperties(String url, String token) {
+        return Map.of("metrics-push.url", url, "metrics-push.token", token);
     }
 
     private static Map<String, Object> aerospikeProperties() {

@@ -34,8 +34,12 @@ public class IdentityCache {
     private final IntentiqIdentityMetrics metrics;
     private final long l2TimeoutMs;
 
-    public IdentityCache(long maxSize, CacheTtlPolicy ttlPolicy, IdentityStore store, JacksonMapper mapper,
-                         IntentiqIdentityMetrics metrics, long l2TimeoutMs) {
+    public IdentityCache(long maxSize,
+                         CacheTtlPolicy ttlPolicy,
+                         IdentityStore store,
+                         JacksonMapper mapper,
+                         IntentiqIdentityMetrics metrics,
+                         long l2TimeoutMs) {
 
         this.local = Caffeine.newBuilder()
                 .maximumSize(maxSize)

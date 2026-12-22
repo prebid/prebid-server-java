@@ -71,13 +71,13 @@ public class MetricsPusherTest {
     }
 
     @Test
-    public void startShouldScheduleThePushOnTheInterval() {
+    public void initializeShouldScheduleThePushOnTheInterval() {
         // given
         metrics.apiSuccess("123");
         when(httpClient.post(anyString(), any(), anyString(), anyLong())).thenReturn(ok());
 
         // when
-        target.start();
+        target.initialize();
 
         // then
         verify(vertx).setPeriodic(eq(60_000L), periodicCaptor.capture());
@@ -237,7 +237,7 @@ public class MetricsPusherTest {
         target.push();
         target.push();
 
-        // then: each tick sends once, nothing is retried or queued
+        // then
         verify(httpClient, times(2)).post(anyString(), any(), anyString(), anyLong());
         assertThat(registry.counter(PREFIX + "custom.push.error").getCount()).isEqualTo(2);
     }

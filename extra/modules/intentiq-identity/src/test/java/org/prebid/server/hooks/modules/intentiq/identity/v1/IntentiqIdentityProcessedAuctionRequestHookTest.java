@@ -12,9 +12,14 @@ import com.iab.openrtb.request.Site;
 import com.iab.openrtb.request.Uid;
 import com.iab.openrtb.request.User;
 import com.iab.openrtb.request.UserAgent;
+import io.vertx.core.Context;
 import io.vertx.core.Future;
 import io.vertx.core.MultiMap;
 import io.vertx.core.Promise;
+import io.vertx.core.Vertx;
+import io.vertx.core.internal.VertxInternal;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -62,8 +67,10 @@ import org.prebid.server.vertx.httpclient.model.HttpClientResponse;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -89,6 +96,8 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
     private static final String EMPTY_BODY = "{\"data\":{\"eids\":[]}}";
     private static final String PREFIX = "modules.module.intentiq-identity.custom.";
 
+    private static Vertx vertx;
+
     @Mock
     private HttpClient httpClient;
 
@@ -106,6 +115,16 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
     private final ActivityControls activityControls = new ActivityControls(
             new UserFpdActivityMask(new UserFpdTcfMask(new IpAddressHelper(64, 56, List.of()))));
 
+    @BeforeAll
+    public static void setUpVertx() {
+        vertx = Vertx.vertx();
+    }
+
+    @AfterAll
+    public static void tearDownVertx() {
+        vertx.close();
+    }
+
     @BeforeEach
     public void setUp() {
         when(invocationContext.accountConfig()).thenReturn(MAPPER.mapper().createObjectNode());
@@ -119,7 +138,8 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         return target(apiEndpoint, partnerId, null);
     }
 
-    private IntentiqIdentityProcessedAuctionRequestHook target(String apiEndpoint, String partnerId,
+    private IntentiqIdentityProcessedAuctionRequestHook target(String apiEndpoint,
+                                                               String partnerId,
                                                                IdentityCache cache) {
 
         final IntentiqIdentityProperties properties = new IntentiqIdentityProperties();
@@ -131,7 +151,14 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         }
         final ConfigResolver configResolver = new ConfigResolver(MAPPER.mapper(), MERGER, properties);
         return new IntentiqIdentityProcessedAuctionRequestHook(
-                configResolver, httpClient, MAPPER, cache, new FirstPartyKeyExtractor(10), metrics, activityControls);
+                configResolver,
+                httpClient,
+                MAPPER,
+                vertx,
+                cache,
+                new FirstPartyKeyExtractor(10),
+                metrics,
+                activityControls);
     }
 
     @Test
@@ -160,7 +187,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
 
     @Test
     public void callShouldFallBackToGlobalPropertiesWhenAccountConfigIsNull() {
-        // given — host-level-only config: no account override, so accountConfig() is null in production
+        // given
         givenResponse(EIDS_BODY);
         when(invocationContext.accountConfig()).thenReturn(null);
         final AuctionRequestPayload payload = AuctionRequestPayloadImpl.of(BidRequest.builder().build());
@@ -169,7 +196,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         final InvocationResult<AuctionRequestPayload> result = target(API_ENDPOINT, "123")
                 .call(payload, invocationContext).result();
 
-        // then — resolver falls back to global properties and the hook still enriches
+        // then
         assertThat(result.status()).isEqualTo(InvocationStatus.success);
         assertThat(result.action()).isEqualTo(InvocationAction.update);
         assertThat(applyUpdate(result, payload).getUser().getEids().getFirst().getSource())
@@ -224,7 +251,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         target(API_ENDPOINT, "global-1").call(
                 AuctionRequestPayloadImpl.of(BidRequest.builder().build()), invocationContext);
 
-        // then — account-level partner-id wins over the global value
+        // then
         assertThat(urlCaptor.getValue()).contains("&dpi=acct-9");
     }
 
@@ -333,7 +360,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         // when
         target(API_ENDPOINT, "123").call(AuctionRequestPayloadImpl.of(bidRequest), invocationContext);
 
-        // then — consent goes in the gdpr-consent header (GDPR guide), not the query string
+        // then
         assertThat(urlCaptor.getValue())
                 .contains("&gdpr=1")
                 .contains("&us_privacy=1YNN")
@@ -400,7 +427,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         // when
         target(API_ENDPOINT, "123").call(AuctionRequestPayloadImpl.of(bidRequest), invocationContext);
 
-        // then — uh is the numeric-keyed UA-CH JSON the IntentIQ backend expects (brands sorted, major vs full version)
+        // then
         final JsonNode uh = MAPPER.mapper().readTree(extractParam(urlCaptor.getValue(), "uh"));
         assertThat(uh.get("0").asText())
                 .isEqualTo("\"Chromium\";v=\"108\", \"Google Chrome\";v=\"108\", \"Not?A_Brand\";v=\"8\"");
@@ -417,7 +444,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
 
     @Test
     public void callShouldNotAppendUhWhenSuaSourceIsNotHighEntropy() {
-        // given — the IntentIQ backend only consumes hints when sua.source == 2 (high-entropy)
+        // given
         givenCapturedResponse();
         final UserAgent sua = UserAgent.builder()
                 .source(1)
@@ -449,14 +476,14 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
 
     @Test
     public void callShouldTreatEmptyStringDataAsValidEmptyResponseNotApiError() {
-        // given — GDPR/invalid BE responses return data as an empty string (""), not an object
+        // given
         givenResponse("{\"adt\":4,\"ct\":2,\"data\":\"\",\"cttl\":600000,\"tc\":36}");
 
         // when
         final InvocationResult<AuctionRequestPayload> result = target(API_ENDPOINT, "123")
                 .call(AuctionRequestPayloadImpl.of(BidRequest.builder().build()), invocationContext).result();
 
-        // then — parsed cleanly as an empty result, not counted as an API error
+        // then
         assertThat(result.action()).isEqualTo(InvocationAction.no_action);
         assertThat(counter("api.success")).isEqualTo(1);
         assertThat(counter("api.error")).isZero();
@@ -466,7 +493,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
 
     @Test
     public void callShouldPassResponseCttlToNegativeCacheOnMiss() {
-        // given — BE supplies the suppression window via cttl on an empty response
+        // given
         final IdentityCache cache = mock(IdentityCache.class);
         when(cache.get(any())).thenReturn(Future.succeededFuture(CacheResult.miss()));
         givenResponse("{\"data\":{\"eids\":[]},\"cttl\":600000}");
@@ -575,7 +602,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         final InvocationResult<AuctionRequestPayload> result =
                 target(API_ENDPOINT, "123", cache).call(payload, invocationContext).result();
 
-        // then — EMPTY_BODY carries no cttl, so the negative entry uses the default suppression TTL
+        // then
         assertThat(result.action()).isEqualTo(InvocationAction.no_action);
         verify(cache).putNegative(any(), any(), any(), eq(0L));
     }
@@ -630,7 +657,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
 
     @Test
     public void callShouldDropOutOfRangeTerminationCause() {
-        // given — an out-of-range tc emits no counter
+        // given
         givenResponse("{\"data\":{\"eids\":[]},\"tc\":120088}");
 
         // when
@@ -703,7 +730,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         // when
         target(API_ENDPOINT, "123", cache).call(payload, invocationContext).result();
 
-        // then — marker written so concurrent requests don't fire a duplicate, then the call is made
+        // then
         verify(cache).putInProgress(any());
         verify(httpClient).get(any(), any(), anyLong());
     }
@@ -721,7 +748,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         final InvocationResult<AuctionRequestPayload> result =
                 target(API_ENDPOINT, "123", cache).call(payload, invocationContext).result();
 
-        // then — a resolution is already in flight: do not fire a duplicate, do not enrich
+        // then
         assertThat(result.action()).isEqualTo(InvocationAction.no_action);
         verifyNoInteractions(httpClient);
         verify(cache, never()).putInProgress(any());
@@ -773,7 +800,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         final InvocationResult<AuctionRequestPayload> result =
                 target(API_ENDPOINT, "123", cache).call(payload, invocationContext).result();
 
-        // then — the impression report of a cache-served auction keeps the A/B group and tc
+        // then
         final IntentiqIdentityModuleContext context = (IntentiqIdentityModuleContext) result.moduleContext();
         assertThat(context.abTestUuid()).isEqualTo("S2S_cached");
         assertThat(context.terminationCause()).isEqualTo(0L);
@@ -817,7 +844,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
 
     @Test
     public void callShouldTreatNon2xxAsApiErrorAndCacheNothing() {
-        // given — an overloaded API answering 503 with a JSON body
+        // given
         final IdentityCache cache = mock(IdentityCache.class);
         when(cache.get(any())).thenReturn(Future.succeededFuture(CacheResult.miss()));
         when(httpClient.get(any(), any(), anyLong()))
@@ -851,7 +878,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         // when
         target(API_ENDPOINT, "123", cache).call(payload, invocationContext).result();
 
-        // then — the next request for this user retries instead of waiting out the marker
+        // then
         verify(cache).putInProgress(any());
         verify(cache).clearInProgress(any());
     }
@@ -1032,7 +1059,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
 
     @Test
     public void callShouldNotDuplicateEidSourceTheRequestAlreadyCarries() {
-        // given — the page already sends its own intentiq.com id
+        // given
         givenResponse("{\"data\":{\"eids\":[{\"source\":\"intentiq.com\",\"uids\":[{\"id\":\"resolved\"}]},"
                 + "{\"source\":\"liveramp.com\",\"uids\":[{\"id\":\"lr\"}]}]}}");
         final Eid pageEid = Eid.builder()
@@ -1047,7 +1074,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         final InvocationResult<AuctionRequestPayload> result = target(API_ENDPOINT, "123")
                 .call(payload, invocationContext).result();
 
-        // then — one eid per source: the page's intentiq.com id is kept, liveramp.com is added
+        // then
         final List<Eid> eids = applyUpdate(result, payload).getUser().getEids();
         assertThat(eids).extracting(Eid::getSource).containsExactly("intentiq.com", "liveramp.com");
         assertThat(eids.getFirst().getUids().getFirst().getId()).isEqualTo("page-iiq");
@@ -1055,7 +1082,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
 
     @Test
     public void callShouldJoinResolutionAlreadyInFlightForTheSameUser() {
-        // given — two auctions for the same user while the first one's API call is still open
+        // given
         final IdentityCache cache = mock(IdentityCache.class);
         when(cache.get(any())).thenReturn(Future.succeededFuture(CacheResult.miss()));
         final Promise<HttpClientResponse> apiResponse = Promise.promise();
@@ -1070,12 +1097,43 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         apiResponse.complete(HttpClientResponse.of(200, null, "{\"data\":{\"eids\":[{\"source\":\"intentiq.com\","
                 + "\"uids\":[{\"id\":\"abc\"}]}]},\"abTestUuid\":\"S2S_ab\",\"tc\":0}"));
 
-        // then — one API call; both auctions enriched and attributed to the A/B group
+        // then
+        assertThat(second.toCompletionStage()).succeedsWithin(Duration.ofSeconds(5));
         verify(httpClient, times(1)).get(any(), any(), anyLong());
         assertThat(first.result().action()).isEqualTo(InvocationAction.update);
         assertThat(second.result().action()).isEqualTo(InvocationAction.update);
         assertThat(((IntentiqIdentityModuleContext) second.result().moduleContext()).abTestUuid())
                 .isEqualTo("S2S_ab");
+        assertThat(counter("cache.in_flight.joined")).isEqualTo(1);
+    }
+
+    @Test
+    public void callShouldCompleteOnItsOwnContextWhenJoiningResolutionInFlight() {
+        // given
+        final IdentityCache cache = mock(IdentityCache.class);
+        when(cache.get(any())).thenReturn(Future.succeededFuture(CacheResult.miss()));
+        final Promise<HttpClientResponse> apiResponse = Promise.promise();
+        when(httpClient.get(any(), any(), anyLong())).thenReturn(apiResponse.future());
+        final IntentiqIdentityProcessedAuctionRequestHook hook = target(API_ENDPOINT, "123", cache);
+        final AuctionRequestPayload payload = AuctionRequestPayloadImpl.of(
+                BidRequest.builder().device(Device.builder().ifa("MAID-1").build()).build());
+        hook.call(payload, invocationContext);
+
+        final Context joiningContext = ((VertxInternal) vertx).createEventLoopContext();
+        final CompletableFuture<Void> joined = new CompletableFuture<>();
+        final CompletableFuture<Context> completionContext = new CompletableFuture<>();
+        joiningContext.runOnContext(ignored -> {
+            hook.call(payload, invocationContext)
+                    .onComplete(result -> completionContext.complete(Vertx.currentContext()));
+            joined.complete(null);
+        });
+        assertThat(joined).succeedsWithin(Duration.ofSeconds(5));
+
+        // when
+        apiResponse.complete(HttpClientResponse.of(200, null, EIDS_BODY));
+
+        // then
+        assertThat(completionContext).succeedsWithin(Duration.ofSeconds(5)).isSameAs(joiningContext);
         assertThat(counter("cache.in_flight.joined")).isEqualTo(1);
     }
 
@@ -1093,14 +1151,14 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         hook.call(payload, invocationContext).result();
         hook.call(payload, invocationContext).result();
 
-        // then — nothing stays registered as in flight
+        // then
         verify(httpClient, times(2)).get(any(), any(), anyLong());
         assertThat(counter("cache.in_flight.joined")).isZero();
     }
 
     @Test
     public void callShouldJoinWhileTheCacheLookupIsStillOpen() {
-        // given — the second auction arrives before the first one's cache lookup has answered
+        // given
         final IdentityCache cache = mock(IdentityCache.class);
         final Promise<CacheResult> lookup = Promise.promise();
         when(cache.get(any())).thenReturn(lookup.future());
@@ -1114,7 +1172,8 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         final Future<InvocationResult<AuctionRequestPayload>> second = hook.call(payload, invocationContext);
         lookup.complete(CacheResult.miss());
 
-        // then — one lookup, one API call, both enriched
+        // then
+        assertThat(second.toCompletionStage()).succeedsWithin(Duration.ofSeconds(5));
         verify(cache, times(1)).get(any());
         verify(httpClient, times(1)).get(any(), any(), anyLong());
         assertThat(first.result().action()).isEqualTo(InvocationAction.update);
@@ -1290,7 +1349,7 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
 
     @Test
     public void callShouldUseThePartnerIdTheRawAuctionRequestHookKept() {
-        // given: the early hook already removed ext.intentiq and kept the id in the module context
+        // given
         givenCapturedResponse();
         when(invocationContext.moduleContext()).thenReturn(new RequestPartnerContext("777"));
         final AuctionRequestPayload payload = AuctionRequestPayloadImpl.of(BidRequest.builder().build());
@@ -1334,7 +1393,14 @@ public class IntentiqIdentityProcessedAuctionRequestHookTest {
         }
         final ConfigResolver configResolver = new ConfigResolver(MAPPER.mapper(), MERGER, properties);
         return new IntentiqIdentityProcessedAuctionRequestHook(
-                configResolver, httpClient, MAPPER, cache, new FirstPartyKeyExtractor(10), metrics, activityControls);
+                configResolver,
+                httpClient,
+                MAPPER,
+                vertx,
+                cache,
+                new FirstPartyKeyExtractor(10),
+                metrics,
+                activityControls);
     }
 
     private static BidRequest.BidRequestBuilder requestWithPartner(String partnerId) {

@@ -47,6 +47,7 @@ import org.prebid.server.json.ObjectMapperProvider;
 import org.prebid.server.vertx.httpclient.HttpClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -61,6 +62,7 @@ public class IntentiqIdentityConfig {
 
     private static final String MODULE_PREFIX = "hooks.modules." + IntentiqIdentityModule.CODE;
     private static final String CACHE_PREFIX = MODULE_PREFIX + ".cache";
+    private static final String METRICS_PUSH_PREFIX = MODULE_PREFIX + ".metrics-push";
 
     private static final long REDIS_STATS_POLL_MS = 30_000L;
 
@@ -191,7 +193,7 @@ public class IntentiqIdentityConfig {
                                                           Vertx vertx,
                                                           IntentiqIdentityMetrics metrics) {
 
-        return new RedisStatsReporter(redisIdentityStore, vertx, metrics, REDIS_STATS_POLL_MS).start();
+        return new RedisStatsReporter(redisIdentityStore, vertx, metrics, REDIS_STATS_POLL_MS);
     }
 
     @Bean
@@ -204,6 +206,8 @@ public class IntentiqIdentityConfig {
     @Bean
     @ConditionalOnProperty(
             prefix = MODULE_PREFIX, name = "metrics-enabled", havingValue = "true", matchIfMissing = true)
+    @ConditionalOnExpression("!'${" + METRICS_PUSH_PREFIX + ".url:}'.isBlank()"
+            + " and !'${" + METRICS_PUSH_PREFIX + ".token:}'.isBlank()")
     MetricsPusher intentiqIdentityMetricsPusher(IntentiqIdentityProperties properties,
                                                 MetricRegistry metricRegistry,
                                                 IntentiqIdentityMetrics metrics,
@@ -211,17 +215,14 @@ public class IntentiqIdentityConfig {
                                                 HttpClient httpClient) {
 
         final MetricsPushProperties push = properties.getMetricsPush();
-        if (push == null || StringUtils.isAnyBlank(push.getUrl(), push.getToken())) {
-            return null;
-        }
         if (push.getIntervalSeconds() <= 0 || push.getTimeoutMs() <= 0) {
-            throw new IllegalArgumentException(MODULE_PREFIX
-                    + ".metrics-push.interval-seconds and timeout-ms must be positive");
+            throw new IllegalArgumentException(
+                    METRICS_PUSH_PREFIX + ".interval-seconds and timeout-ms must be positive");
         }
 
         return new MetricsPusher(metricRegistry, metrics, vertx, httpClient, push.getUrl(), push.getToken(),
                 MetricsPusher.resolveInstance(push.getInstance()),
-                push.getIntervalSeconds() * 1000L, push.getTimeoutMs()).start();
+                push.getIntervalSeconds() * 1000L, push.getTimeoutMs());
     }
 
     @Bean
@@ -234,6 +235,7 @@ public class IntentiqIdentityConfig {
     IntentiqIdentityModule intentiqIdentityModule(ConfigResolver configResolver,
                                                   HttpClient httpClient,
                                                   JacksonMapper mapper,
+                                                  Vertx vertx,
                                                   IntentiqIdentityMetrics metrics,
                                                   IntentiqIdentityProperties properties,
                                                   UserFpdActivityMask userFpdActivityMask,
@@ -247,7 +249,14 @@ public class IntentiqIdentityConfig {
                 new IntentiqIdentityEntrypointHook(mapper),
                 new IntentiqIdentityRawAuctionRequestHook(),
                 new IntentiqIdentityProcessedAuctionRequestHook(
-                        configResolver, httpClient, mapper, identityCache, keyExtractor, metrics, activityControls),
+                        configResolver,
+                        httpClient,
+                        mapper,
+                        vertx,
+                        identityCache,
+                        keyExtractor,
+                        metrics,
+                        activityControls),
                 new IntentiqIdentityAuctionResponseHook(
                         configResolver, httpClient, mapper, metrics, activityControls)));
     }

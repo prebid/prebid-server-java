@@ -1,5 +1,6 @@
 package org.prebid.server.hooks.modules.intentiq.identity.v1;
 
+import io.vertx.core.Vertx;
 import com.codahale.metrics.MetricRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,7 +49,7 @@ public class IntentiqIdentityModuleTest {
                 new ConfigResolver(MAPPER.mapper(), new JsonMerger(MAPPER), new IntentiqIdentityProperties());
         final List<? extends Hook<?, ? extends InvocationContext>> hooks = List.of(
                 new IntentiqIdentityProcessedAuctionRequestHook(
-                        configResolver, httpClient, MAPPER, null,
+                        configResolver, httpClient, MAPPER, mock(Vertx.class), null,
                         new FirstPartyKeyExtractor(10), new IntentiqIdentityMetrics(new MetricRegistry()),
                         new ActivityControls(mock(UserFpdActivityMask.class))));
         final IntentiqIdentityModule target = new IntentiqIdentityModule(hooks);

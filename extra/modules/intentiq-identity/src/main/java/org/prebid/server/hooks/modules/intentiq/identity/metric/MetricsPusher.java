@@ -7,6 +7,7 @@ import com.codahale.metrics.Metric;
 import com.codahale.metrics.MetricRegistry;
 import com.codahale.metrics.Snapshot;
 import com.codahale.metrics.Timer;
+import io.vertx.core.Future;
 import io.vertx.core.MultiMap;
 import io.vertx.core.Vertx;
 import org.apache.commons.lang3.StringUtils;
@@ -16,6 +17,7 @@ import org.prebid.server.hooks.modules.intentiq.identity.v1.IntentiqIdentityProc
 import org.prebid.server.log.ConditionalLogger;
 import org.prebid.server.log.Logger;
 import org.prebid.server.log.LoggerFactory;
+import org.prebid.server.vertx.Initializable;
 import org.prebid.server.vertx.httpclient.HttpClient;
 
 import java.net.InetAddress;
@@ -26,7 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class MetricsPusher {
+public class MetricsPusher implements Initializable {
 
     private static final Logger logger = LoggerFactory.getLogger(MetricsPusher.class);
     private static final ConditionalLogger conditionalLogger = new ConditionalLogger(logger);
@@ -75,9 +77,10 @@ public class MetricsPusher {
         this.timeoutMs = timeoutMs;
     }
 
-    public MetricsPusher start() {
+    @Override
+    public Future<Void> initialize() {
         vertx.setPeriodic(intervalMs, ignored -> push());
-        return this;
+        return Future.succeededFuture();
     }
 
     void push() {
@@ -151,7 +154,6 @@ public class MetricsPusher {
             case Gauge<?> gauge when gauge.getValue() instanceof Number value ->
                     line(body, series.name(), series.labels(null), value);
             default -> {
-                // not pushed
             }
         }
     }
