@@ -18,6 +18,7 @@ adapters:
       supported-vendors:
       vendor-id: 0
     usersync:
+      enabled: false
       cookie-family-name: colossus
       redirect:
         url: https://sync.colossusssp.com/pbs.gif?gdpr={gdpr}&gdpr_consent={gdpr_consent}&us_privacy={us_privacy}&redir={redirect_url}

@@ -1,5 +1,8 @@
 package org.prebid.server.spring.config.bidder;
 
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 import org.prebid.server.bidder.BidderDeps;
 import org.prebid.server.bidder.seedtag.SeedtagBidder;
 import org.prebid.server.currency.CurrencyConversionService;
@@ -20,21 +23,30 @@ public class SeedtagConfiguration {
 
     @Bean("seedtagConfigurationProperties")
     @ConfigurationProperties("adapters.seedtag")
-    BidderConfigurationProperties configurationProperties() {
-        return new BidderConfigurationProperties();
+    SeedtagConfigurationProperties configurationProperties() {
+        return new SeedtagConfigurationProperties();
     }
 
     @Bean
-    BidderDeps seedtagBidderDeps(BidderConfigurationProperties seedtagConfigurationProperties,
+    BidderDeps seedtagBidderDeps(SeedtagConfigurationProperties seedtagConfigurationProperties,
                                  CurrencyConversionService currencyConversionService,
                                  JacksonMapper mapper) {
 
-        return BidderDepsAssembler.forBidder(BIDDER_NAME)
+        return BidderDepsAssembler.<SeedtagConfigurationProperties>forBidder(BIDDER_NAME)
                 .withConfig(seedtagConfigurationProperties)
                 .bidderCreator(config -> new SeedtagBidder(
                         config.getEndpoint(),
+                        config.getTimeoutNotificationUrl(),
                         currencyConversionService,
                         mapper))
                 .assemble();
+    }
+
+    @Data
+    @EqualsAndHashCode(callSuper = true)
+    @NoArgsConstructor
+    private static class SeedtagConfigurationProperties extends BidderConfigurationProperties {
+
+        private String timeoutNotificationUrl;
     }
 }

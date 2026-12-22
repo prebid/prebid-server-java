@@ -12,7 +12,7 @@
       "ext": {
         "tid": "${json-unit.any-string}",
         "bidder": {
-          "placement_id": "publisherTestID"
+          "pubId": "publisherTestID"
         }
       }
     }
@@ -40,9 +40,7 @@
     "USD"
   ],
   "regs": {
-    "ext": {
-      "gdpr": 0
-    }
+    "gdpr": 0
   },
   "ext": {
     "prebid": {

@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 public class ResetDigitalBidderTest extends VertxTest {
 
-    private static final String ENDPOINT_URL = "https://test.endpoint.com";
+    private static final String ENDPOINT_URL = "https://test.endpoint.com/{publisherId}";
     private ResetDigitalBidder target;
 
     @BeforeEach
@@ -106,7 +106,7 @@ public class ResetDigitalBidderTest extends VertxTest {
         // then
         assertThat(result.getValue()).hasSize(1)
                 .extracting(HttpRequest::getUri)
-                .containsExactly("https://test.endpoint.com?pid=placementId123");
+                .containsExactly("https://test.endpoint.com/placementId123");
         assertThat(result.getErrors()).isEmpty();
     }
 
@@ -121,7 +121,7 @@ public class ResetDigitalBidderTest extends VertxTest {
                 .extracting(HttpRequest::getHeaders)
                 .flatExtracting(MultiMap::entries)
                 .extracting(Map.Entry::getKey, Map.Entry::getValue)
-                .containsOnlyOnce(tuple(HttpUtil.X_OPENRTB_VERSION_HEADER.toString(), "2.5"));
+                .containsOnlyOnce(tuple(HttpUtil.X_OPENRTB_VERSION_HEADER.toString(), "2.6"));
         assertThat(result.getErrors()).isEmpty();
     }
 
@@ -149,6 +149,106 @@ public class ResetDigitalBidderTest extends VertxTest {
         assertThat(result.getValue().getFirst().getPayload().getImp().getFirst().getTagid())
                 .isEqualTo("existingTagId");
         assertThat(result.getErrors()).isEmpty();
+    }
+
+    @Test
+    public void makeHttpRequestsShouldFallBackToPlacementIdWhenPubIdIsAbsent() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
+                .ext(jacksonMapper.mapper().createObjectNode()
+                        .set("bidder", jacksonMapper.mapper().createObjectNode()
+                                .put("placement_id", "legacyPlacementId"))));
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .allSatisfy(httpRequest -> {
+                    assertThat(httpRequest.getUri()).isEqualTo("https://test.endpoint.com/legacyPlacementId");
+                    assertThat(httpRequest.getPayload().getImp().getFirst().getTagid())
+                            .isEqualTo("legacyPlacementId");
+                });
+    }
+
+    @Test
+    public void makeHttpRequestsShouldFallBackToPlacementIdWhenPubIdIsBlank() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
+                .ext(jacksonMapper.mapper().createObjectNode()
+                        .set("bidder", jacksonMapper.mapper().createObjectNode()
+                                .put("pubId", "   ")
+                                .put("placement_id", "legacyPlacementId"))));
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .extracting(HttpRequest::getUri)
+                .containsExactly("https://test.endpoint.com/legacyPlacementId");
+    }
+
+    @Test
+    public void makeHttpRequestsShouldReturnErrorWhenPubIdAndPlacementIdAreAbsent() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
+                .ext(jacksonMapper.mapper().createObjectNode()
+                        .set("bidder", jacksonMapper.mapper().createObjectNode())));
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+        // then
+        assertThat(result.getValue()).isEmpty();
+        assertThat(result.getErrors())
+                .containsExactly(BidderError.badInput("Missing required parameter pubId"));
+    }
+
+    @Test
+    public void makeHttpRequestsShouldReturnErrorWhenPubIdIsBlankAndPlacementIdIsAbsent() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
+                .ext(jacksonMapper.mapper().createObjectNode()
+                        .set("bidder", jacksonMapper.mapper().createObjectNode()
+                                .put("pubId", "   "))));
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+        // then
+        assertThat(result.getValue()).isEmpty();
+        assertThat(result.getErrors())
+                .containsExactly(BidderError.badInput("Missing required parameter pubId"));
+    }
+
+    @Test
+    public void makeHttpRequestsShouldReturnErrorWhenPubIdAndPlacementIdAreBlank() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
+                .ext(jacksonMapper.mapper().createObjectNode()
+                        .set("bidder", jacksonMapper.mapper().createObjectNode()
+                                .put("pubId", " ")
+                                .put("placement_id", ""))));
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+        // then
+        assertThat(result.getValue()).isEmpty();
+        assertThat(result.getErrors())
+                .containsExactly(BidderError.badInput("Missing required parameter pubId"));
+    }
+
+    @Test
+    public void makeHttpRequestsShouldPreferPubIdOverPlacementId() {
+        // given
+        final BidRequest bidRequest = givenBidRequest(impBuilder -> impBuilder
+                .ext(jacksonMapper.mapper().createObjectNode()
+                        .set("bidder", jacksonMapper.mapper().createObjectNode()
+                                .put("pubId", "pubId123")
+                                .put("placement_id", "legacyPlacementId"))));
+        // when
+        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
+        // then
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getValue()).hasSize(1)
+                .allSatisfy(httpRequest -> {
+                    assertThat(httpRequest.getUri()).isEqualTo("https://test.endpoint.com/pubId123");
+                    assertThat(httpRequest.getPayload().getImp().getFirst().getTagid()).isEqualTo("pubId123");
+                });
     }
 
     @Test
@@ -364,7 +464,7 @@ public class ResetDigitalBidderTest extends VertxTest {
                         .banner(Banner.builder().w(300).h(250).build())
                         .ext(jacksonMapper.mapper().createObjectNode()
                                 .set("bidder", jacksonMapper.mapper().createObjectNode()
-                                        .put("placement_id", "placementId123"))))
+                                        .put("pubId", "placementId123"))))
                 .build();
     }
 

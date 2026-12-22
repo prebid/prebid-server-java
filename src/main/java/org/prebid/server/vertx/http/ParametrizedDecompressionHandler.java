@@ -31,8 +31,14 @@ public class ParametrizedDecompressionHandler implements Handler<RoutingContext>
             return;
         }
 
+        final Buffer compressed = routingContext.body().buffer();
+        if (compressed == null || compressed.length() == 0) {
+            routingContext.next();
+            return;
+        }
+
         try {
-            final Buffer decompressed = decompressGzip(routingContext.body().buffer());
+            final Buffer decompressed = decompressGzip(compressed);
             ((RoutingContextInternal) routingContext).setBody(decompressed);
             routingContext.next();
         } catch (IOException e) {

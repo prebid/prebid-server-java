@@ -23,6 +23,7 @@ import static io.netty.handler.codec.http.HttpResponseStatus.UNAUTHORIZED
 import static org.prebid.server.functional.model.AccountStatus.ACTIVE
 import static org.prebid.server.functional.model.config.HookHttpEndpoint.AUCTION
 import static org.prebid.server.functional.model.config.HookHttpEndpoint.AUCTION_GET
+import static org.prebid.server.functional.model.config.HookHttpEndpoint.AUCTION_INVALID
 import static org.prebid.server.functional.model.config.HookHttpEndpoint.AUCTION_POST
 import static org.prebid.server.functional.model.config.ModuleName.PB_ORTB2_BLOCKING
 import static org.prebid.server.functional.model.config.ModuleName.PB_RICHMEDIA_FILTER
@@ -615,7 +616,7 @@ class GeneralModuleSpec extends ModuleBaseSpec {
         }
 
         and: "Save account without modules config"
-        def executionPlan = ExecutionPlan.getSingleEndpointExecutionPlan(AUCTION_GET, MODULES_STAGES)
+        def executionPlan = ExecutionPlan.getSingleEndpointExecutionPlan(AUCTION_INVALID, MODULES_STAGES)
         def accountConfig = new AccountConfig(hooks: new AccountHooksConfiguration(executionPlan: executionPlan))
         def account = new Account(uuid: bidRequest.getAccountId(), config: accountConfig)
         accountDao.save(account)
@@ -634,6 +635,6 @@ class GeneralModuleSpec extends ModuleBaseSpec {
         and: "PBS log should contain message"
         def logs = pbsServiceWithMultipleModule.getLogsByTime(startTime)
         assert getLogsByText(logs, "Cannot deserialize value of type `org.prebid.server.hooks.execution.model.HookHttpEndpoint` " +
-                "from String \"${AUCTION_GET}\": not one of the values accepted for Enum class").size() == 1
+                "from String \"${AUCTION_INVALID}\": not one of the values accepted for Enum class").size() == 1
     }
 }
