@@ -16,3 +16,9 @@ adapters:
       redirect:
         url: https://ssp.wp.pl/v1/sync/prebid-server/pixel?gdpr={gdpr}&gdpr_consent={gdpr_consent}&redirect={redirect_url}
         uid-macro: '$UID'
+    aliases:
+      gopl:
+        meta-info:
+          vendor-id: 690
+        usersync:
+          cookie-family-name: gopl

@@ -18,7 +18,7 @@ public class ResetDigitalTest extends IntegrationTest {
     @Test
     public void openrtb2AuctionShouldRespondWithBidsFromResetDigital() throws IOException, JSONException {
         // given
-        WIRE_MOCK_RULE.stubFor(post(urlPathEqualTo("/resetdigital-exchange"))
+        WIRE_MOCK_RULE.stubFor(post(urlPathEqualTo("/resetdigital-exchange/publisherTestID"))
                 .withRequestBody(equalToJson(jsonFrom("openrtb2/resetdigital/test-resetdigital-bid-request.json")))
                 .willReturn(aResponse().withBody(
                         jsonFrom("openrtb2/resetdigital/test-resetdigital-bid-response.json"))));

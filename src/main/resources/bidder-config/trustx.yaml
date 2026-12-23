@@ -10,12 +10,12 @@ adapters:
         - banner
         - video
       supported-vendors:
-      vendor-id: 0
+      vendor-id: 1624
     usersync:
       cookie-family-name: trustx
       iframe:
-        url: https://static.cdn.trustx.org/x/user_sync.html?source=pbs&us_privacy={us_privacy}&gpp={gpp}&gpp_sid={gpp_sid}&redirect={redirect_url}
+        url: https://static.cdn.trustx.org/x/user_sync.html?source=pbs&gdpr={gdpr}&gdpr_consent={gdpr_consent}&us_privacy={us_privacy}&gpp={gpp}&gpp_sid={gpp_sid}&redirect={redirect_url}
         uid-macro: '$UID'
       redirect:
-        url: https://sync.trustx.org/usync-pbs?us_privacy={us_privacy}&gpp={gpp}&gpp_sid={gpp_sid}&redirect={redirect_url}
+        url: https://sync.trustx.org/usync-pbs?gdpr={gdpr}&gdpr_consent={gdpr_consent}&us_privacy={us_privacy}&gpp={gpp}&gpp_sid={gpp_sid}&redirect={redirect_url}
         uid-macro: '$UID'

@@ -16,7 +16,7 @@
 
     <properties>
         <!-- Prebid Server version -->
-        <revision>4.7.0-SNAPSHOT</revision>
+        <revision>4.8.0-SNAPSHOT</revision>
 
         <!-- Global project properties -->
         <java.version>25</java.version>

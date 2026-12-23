@@ -1,11 +1,15 @@
 package org.prebid.server.bidder.seedtag;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.iab.openrtb.request.App;
 import com.iab.openrtb.request.BidRequest;
 import com.iab.openrtb.request.Imp;
+import com.iab.openrtb.request.Site;
+import com.iab.openrtb.request.Source;
 import com.iab.openrtb.response.Bid;
 import com.iab.openrtb.response.BidResponse;
 import com.iab.openrtb.response.SeatBid;
+import io.vertx.core.http.HttpMethod;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.prebid.server.bidder.Bidder;
@@ -24,6 +28,7 @@ import org.prebid.server.proto.openrtb.ext.request.seedtag.ExtImpSeedtag;
 import org.prebid.server.proto.openrtb.ext.response.BidType;
 import org.prebid.server.util.BidderUtil;
 import org.prebid.server.util.HttpUtil;
+import org.prebid.server.util.Uri;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -31,6 +36,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 public class SeedtagBidder implements Bidder<BidRequest> {
 
@@ -39,16 +45,20 @@ public class SeedtagBidder implements Bidder<BidRequest> {
             };
     private static final String BIDDER_CURRENCY = "USD";
     private static final String INTEGRATION_TYPE_RON_ID = "ronId";
+    private static final String TIMEOUT_NOTIFICATION_SOURCE = "PrebidServer";
 
     private final String endpointUrl;
+    private final Uri timeoutNotificationUrl;
     private final JacksonMapper mapper;
     private final CurrencyConversionService currencyConversionService;
 
     public SeedtagBidder(String endpointUrl,
+                         String timeoutNotificationUrl,
                          CurrencyConversionService currencyConversionService,
                          JacksonMapper mapper) {
 
         this.endpointUrl = HttpUtil.validateUrl(Objects.requireNonNull(endpointUrl));
+        this.timeoutNotificationUrl = Uri.of(Objects.requireNonNull(timeoutNotificationUrl));
         this.currencyConversionService = Objects.requireNonNull(currencyConversionService);
         this.mapper = Objects.requireNonNull(mapper);
     }
@@ -82,12 +92,7 @@ public class SeedtagBidder implements Bidder<BidRequest> {
     }
 
     private void validateImpExt(Imp imp) {
-        final ExtImpSeedtag ext;
-        try {
-            ext = mapper.mapper().convertValue(imp.getExt(), SEEDTAG_EXT_TYPE_REFERENCE).getBidder();
-        } catch (Exception e) {
-            throw new PreBidException("Invalid imp.ext.bidder for imp id: %s".formatted(imp.getId()));
-        }
+        final ExtImpSeedtag ext = parseImpExt(imp);
 
         if (INTEGRATION_TYPE_RON_ID.equals(ext.getIntegrationType())) {
             if (StringUtils.isBlank(ext.getPublisherId())) {
@@ -126,6 +131,52 @@ public class SeedtagBidder implements Bidder<BidRequest> {
                 BIDDER_CURRENCY);
 
         return Price.of(BIDDER_CURRENCY, convertedPrice);
+    }
+
+    @Override
+    public HttpRequest<Void> makeTimeoutNotification(HttpRequest<BidRequest> httpRequest) {
+        if (httpRequest == null || httpRequest.getPayload() == null) {
+            return null;
+        }
+
+        final BidRequest bidRequest = httpRequest.getPayload();
+        final App app = bidRequest.getApp();
+        final Site site = bidRequest.getSite();
+        final Source source = bidRequest.getSource();
+
+        final String uri = timeoutNotificationUrl
+                .addQueryParam("source", TIMEOUT_NOTIFICATION_SOURCE)
+                .addQueryParam("publisherToken", firstNonEmpty(bidRequest, ExtImpSeedtag::getPublisherId))
+                .addQueryParam("bundle", app != null ? StringUtils.stripToNull(app.getBundle()) : null)
+                .addQueryParam("domain", site != null ? StringUtils.stripToNull(site.getDomain()) : null)
+                .addQueryParam("adUnitId", firstNonEmpty(bidRequest, ExtImpSeedtag::getAdUnitId))
+                .addQueryParam("tid", source != null ? StringUtils.stripToNull(source.getTid()) : null)
+                .addQueryParam("timeout", Long.toString(bidRequest.getTmax()))
+                .expand();
+
+        return HttpRequest.<Void>builder()
+                .method(HttpMethod.GET)
+                .uri(uri)
+                .body(new byte[0])
+                .build();
+    }
+
+    private String firstNonEmpty(BidRequest bidRequest, Function<ExtImpSeedtag, String> value) {
+        for (Imp imp : bidRequest.getImp()) {
+            final String found = StringUtils.stripToNull(value.apply(parseImpExt(imp)));
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private ExtImpSeedtag parseImpExt(Imp imp) {
+        try {
+            return mapper.mapper().convertValue(imp.getExt(), SEEDTAG_EXT_TYPE_REFERENCE).getBidder();
+        } catch (Exception e) {
+            throw new PreBidException("Invalid imp.ext.bidder for imp id: %s".formatted(imp.getId()));
+        }
     }
 
     @Override

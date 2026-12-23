@@ -17,7 +17,7 @@ adapters:
         meta-info:
           vendor-id: 0
         usersync:
-          enabled: true
+          enabled: false
           cookie-family-name: evtech
           iframe:
             url: https://tracker.direct.e-volution.ai/sync.html?gdpr={gdpr}&consent={gdpr_consent}&us_privacy={us_privacy}&redirect={redirect_url}

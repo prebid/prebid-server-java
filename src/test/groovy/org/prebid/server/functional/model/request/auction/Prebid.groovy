@@ -54,6 +54,8 @@ class Prebid {
     Boolean supportDeals
     String integration
     Map<String, String> bidders
+    String outputFormat
+    String outputModule
     @JsonProperty("as")
     RequestPrebidAdServer adServer
 }

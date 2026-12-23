@@ -2277,7 +2277,7 @@ public class MagniteBidderTest extends VertxTest {
         // given
         final BidRequest bidRequest = givenBidRequest(
                 builder -> builder.device(Device.builder()
-                        .ext(ExtDevice.of(-1, null))
+                        .ext(ExtDevice.of(-1, null, null))
                         .build()),
                 builder -> builder.video(Video.builder().build()),
                 identity());
@@ -2301,7 +2301,7 @@ public class MagniteBidderTest extends VertxTest {
         // given
         final BidRequest bidRequest = givenBidRequest(
                 builder -> builder.device(Device.builder()
-                        .ext(ExtDevice.of(4, null))
+                        .ext(ExtDevice.of(4, null, null))
                         .build()),
                 builder -> builder.video(Video.builder().build()),
                 identity());
@@ -2325,7 +2325,7 @@ public class MagniteBidderTest extends VertxTest {
         // given
         final BidRequest bidRequest = givenBidRequest(
                 builder -> builder.device(Device.builder()
-                        .ext(ExtDevice.of(0, ExtDevicePrebid.of(ExtDeviceInt.of(1, 1))))
+                        .ext(ExtDevice.of(0, null, ExtDevicePrebid.of(ExtDeviceInt.of(1, 1))))
                         .build()),
                 builder -> builder.video(Video.builder().build()),
                 identity());
