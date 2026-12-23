@@ -6,7 +6,7 @@ import groovy.transform.ToString
 @ToString(includeNames = true, ignoreNulls = true)
 enum FloorSource {
 
-    CPM, PRIORITY_ADJUSTED_CPM
+    CPM, PRIORITY_ADJUSTED_CPM, INVALID
 
     @JsonValue
     String getValue() {

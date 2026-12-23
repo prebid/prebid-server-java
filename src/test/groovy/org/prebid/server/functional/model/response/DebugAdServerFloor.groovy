@@ -10,5 +10,5 @@ class DebugAdServerFloor {
     Float floor
     @JsonProperty("cur")
     Currency currency
-    AdServerDealDebug deal
+    List<AdServerDealDebug> deals
 }
