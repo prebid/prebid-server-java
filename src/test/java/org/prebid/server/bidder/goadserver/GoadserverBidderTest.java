@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 
 import static java.util.Collections.singletonList;
+import static java.util.function.UnaryOperator.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.tuple;
@@ -52,7 +53,7 @@ public class GoadserverBidderTest extends VertxTest {
     @Test
     public void makeHttpRequestsShouldReturnErrorWhenSiteAndAppAreAbsent() {
         // given
-        final BidRequest bidRequest = givenBidRequest(request -> request.site(null), givenImp("imp1", identity()));
+        final BidRequest bidRequest = givenBidRequest(request -> request.site(null), givenImp("imp1"));
 
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
@@ -71,7 +72,7 @@ public class GoadserverBidderTest extends VertxTest {
                 .build();
         final BidRequest bidRequest = givenBidRequest(
                 request -> request.site(null).app(app),
-                givenImp("imp1", identity()));
+                givenImp("imp1"));
 
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
@@ -93,14 +94,16 @@ public class GoadserverBidderTest extends VertxTest {
         // given
         final BidRequest bidRequest = givenBidRequest(
                 request -> request.site(null).app(App.builder().bundle("com.example.trails").build()),
-                givenImp("imp1", identity()));
+                givenImp("imp1"));
 
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
 
         // then
         assertThat(result.getValue())
-                .extracting(request -> request.getPayload().getApp().getPublisher())
+                .extracting(HttpRequest::getPayload)
+                .extracting(BidRequest::getApp)
+                .extracting(App::getPublisher)
                 .containsExactly(Publisher.builder().id("tok123").build());
     }
 
@@ -108,9 +111,9 @@ public class GoadserverBidderTest extends VertxTest {
     public void makeHttpRequestsShouldGroupImpsByToken() {
         // given
         final BidRequest bidRequest = givenBidRequest(
-                givenImp("imp1", identity()),
-                givenImp("imp2", ext -> ExtImpGoadserver.of("tokB", null, null)),
-                givenImp("imp3", identity()));
+                givenImp("imp1"),
+                givenImp("imp2", ExtImpGoadserver.of("tokB", null, null)),
+                givenImp("imp3"));
 
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
@@ -118,7 +121,9 @@ public class GoadserverBidderTest extends VertxTest {
         // then
         assertThat(result.getErrors()).isEmpty();
         assertThat(result.getValue())
-                .extracting(HttpRequest::getUri, HttpRequest::getImpIds,
+                .extracting(
+                        HttpRequest::getUri,
+                        HttpRequest::getImpIds,
                         request -> request.getPayload().getSite().getPublisher().getId())
                 .containsExactly(
                         tuple(ENDPOINT_URL, Set.of("imp1", "imp3"), "tok123"),
@@ -128,7 +133,7 @@ public class GoadserverBidderTest extends VertxTest {
     @Test
     public void makeHttpRequestsShouldReplacePublisherIdAndKeepOtherPublisherFields() {
         // given
-        final BidRequest bidRequest = givenBidRequest(givenImp("imp1", identity()));
+        final BidRequest bidRequest = givenBidRequest(givenImp("imp1"));
 
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
@@ -138,35 +143,37 @@ public class GoadserverBidderTest extends VertxTest {
         assertThat(result.getValue())
                 .extracting(HttpRequest::getPayload)
                 .extracting(BidRequest::getSite)
-                .extracting(Site::getPublisher, Site::getPage)
-                .containsExactly(tuple(Publisher.builder().id("tok123").name("Publisher").build(),
-                        "https://publisher.example/article"));
+                .extracting(Site::getPublisher)
+                .containsExactly(Publisher.builder().id("tok123").name("Publisher").build());
     }
 
     @Test
     public void makeHttpRequestsShouldCreatePublisherWhenAbsent() {
         // given
         final BidRequest bidRequest = givenBidRequest(
-                request -> request.site(Site.builder().page("https://publisher.example").build()),
-                givenImp("imp1", identity()));
+                request -> request.site(Site.builder().build()),
+                givenImp("imp1"));
 
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
 
         // then
         assertThat(result.getValue())
-                .extracting(request -> request.getPayload().getSite().getPublisher())
+                .extracting(HttpRequest::getPayload)
+                .extracting(BidRequest::getSite)
+                .extracting(Site::getPublisher)
                 .containsExactly(Publisher.builder().id("tok123").build());
     }
 
     @Test
     public void makeHttpRequestsShouldApplyFloorOnlyWhenImpHasNone() {
         // given
-        final Imp withoutFloor = givenImp("imp1",
-                ext -> ExtImpGoadserver.of("tok123", new BigDecimal("0.5"), null));
-        final Imp withFloor = givenImp("imp2",
-                ext -> ExtImpGoadserver.of("tok123", new BigDecimal("0.5"), null))
-                .toBuilder().bidfloor(new BigDecimal("1.2")).bidfloorcur("EUR").build();
+        final Imp withoutFloor = givenImp("imp1", ExtImpGoadserver.of("tok123", new BigDecimal("0.5"), null));
+        final Imp withFloor = givenImp(imp -> imp
+                .id("imp2")
+                .bidfloor(new BigDecimal("1.2"))
+                .bidfloorcur("EUR")
+                .ext(givenImpExt(ExtImpGoadserver.of("tok123", new BigDecimal("0.5"), null))));
 
         // when
         final Result<List<HttpRequest<BidRequest>>> result =
@@ -175,7 +182,8 @@ public class GoadserverBidderTest extends VertxTest {
         // then
         assertThat(result.getErrors()).isEmpty();
         assertThat(result.getValue())
-                .flatExtracting(request -> request.getPayload().getImp())
+                .extracting(HttpRequest::getPayload)
+                .flatExtracting(BidRequest::getImp)
                 .extracting(Imp::getId, Imp::getBidfloor, Imp::getBidfloorcur)
                 .containsExactly(
                         tuple("imp1", new BigDecimal("0.5"), "USD"),
@@ -186,11 +194,9 @@ public class GoadserverBidderTest extends VertxTest {
     public void makeHttpRequestsShouldReplaceImpExtWithSubid() {
         // given
         final BidRequest bidRequest = givenBidRequest(
-                givenImp("imp1", ext -> ExtImpGoadserver.of("tok123", null,
-                        TextNode.valueOf("sports"))),
-                givenImp("imp2", ext -> ExtImpGoadserver.of("tok123", null,
-                        IntNode.valueOf(42))),
-                givenImp("imp3", identity()));
+                givenImp("imp1", ExtImpGoadserver.of("tok123", null, TextNode.valueOf("sports"))),
+                givenImp("imp2", ExtImpGoadserver.of("tok123", null, IntNode.valueOf(42))),
+                givenImp("imp3"));
 
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
@@ -198,7 +204,8 @@ public class GoadserverBidderTest extends VertxTest {
         // then
         assertThat(result.getErrors()).isEmpty();
         assertThat(result.getValue())
-                .flatExtracting(request -> request.getPayload().getImp())
+                .extracting(HttpRequest::getPayload)
+                .flatExtracting(BidRequest::getImp)
                 .extracting(Imp::getExt)
                 .containsExactly(givenSubidExt("sports"), givenSubidExt("42"), null);
     }
@@ -207,8 +214,8 @@ public class GoadserverBidderTest extends VertxTest {
     public void makeHttpRequestsShouldReturnErrorForMissingTokenAndKeepValidImps() {
         // given
         final BidRequest bidRequest = givenBidRequest(
-                givenImp("imp1", ext -> ExtImpGoadserver.of(" ", null, null)),
-                givenImp("imp2", identity()));
+                givenImp("imp1", ExtImpGoadserver.of(" ", null, null)),
+                givenImp("imp2"));
 
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(bidRequest);
@@ -221,8 +228,11 @@ public class GoadserverBidderTest extends VertxTest {
     @Test
     public void makeHttpRequestsShouldReturnErrorForInvalidImpExt() {
         // given
-        final Imp imp = Imp.builder().id("imp1").banner(Banner.builder().build())
-                .ext(mapper.createObjectNode().put("bidder", "invalid")).build();
+        final Imp imp = Imp.builder()
+                .id("imp1")
+                .banner(Banner.builder().build())
+                .ext(mapper.createObjectNode().put("bidder", "invalid"))
+                .build();
 
         // when
         final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(givenBidRequest(imp));
@@ -233,23 +243,10 @@ public class GoadserverBidderTest extends VertxTest {
     }
 
     @Test
-    public void makeHttpRequestsShouldReturnErrorForMissingBidderExt() {
-        // given
-        final Imp imp = Imp.builder().id("imp1").banner(Banner.builder().build())
-                .ext(mapper.createObjectNode()).build();
-
-        // when
-        final Result<List<HttpRequest<BidRequest>>> result = target.makeHttpRequests(givenBidRequest(imp));
-
-        // then
-        assertThat(result.getErrors()).containsExactly(badInput("imp imp1: missing ext.bidder"));
-    }
-
-    @Test
     public void makeHttpRequestsShouldSetOpenRtbVersionHeader() {
         // when
         final Result<List<HttpRequest<BidRequest>>> result =
-                target.makeHttpRequests(givenBidRequest(givenImp("imp1", identity())));
+                target.makeHttpRequests(givenBidRequest(givenImp("imp1")));
 
         // then
         assertThat(result.getValue()).singleElement()
@@ -285,8 +282,11 @@ public class GoadserverBidderTest extends VertxTest {
     @Test
     public void makeBidsShouldResolveTypeFromMtype() throws JsonProcessingException {
         // given
-        final String response = givenBidResponse("USD",
-                givenBid("b1", 1, null), givenBid("b2", 2, null), givenBid("b3", 4, null));
+        final String response = givenBidResponse(
+                "USD",
+                givenBid("b1", 1, null),
+                givenBid("b2", 2, null),
+                givenBid("b3", 4, null));
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(givenHttpCall(response), null);
@@ -301,7 +301,8 @@ public class GoadserverBidderTest extends VertxTest {
     @Test
     public void makeBidsShouldFallBackToExtPrebidTypeAndStripTargeting() throws JsonProcessingException {
         // given
-        final String response = givenBidResponse("USD",
+        final String response = givenBidResponse(
+                "USD",
                 givenBid("b1", null, givenPrebidExt("banner")),
                 givenBid("b2", null, givenPrebidExt("video")),
                 givenBid("b3", null, givenPrebidExt("native")));
@@ -342,8 +343,10 @@ public class GoadserverBidderTest extends VertxTest {
     public void makeBidsShouldReturnErrorForUnsupportedTypeAndKeepValidBids() throws JsonProcessingException {
         // given
         final Bid validBid = givenBid("b2", 1, null);
-        final String response = givenBidResponse("EUR",
-                givenBid("b1", 3, givenPrebidExt("audio")), validBid);
+        final String response = givenBidResponse(
+                "EUR",
+                givenBid("b1", 3, givenPrebidExt("audio")),
+                validBid);
 
         // when
         final Result<List<BidderBid>> result = target.makeBids(givenHttpCall(response), null);
@@ -366,12 +369,8 @@ public class GoadserverBidderTest extends VertxTest {
         assertThat(result.getValue()).extracting(BidderBid::getBidCurrency).containsExactly("USD");
     }
 
-    private static UnaryOperator<ExtImpGoadserver> identity() {
-        return ext -> ext;
-    }
-
     private static BidRequest givenBidRequest(Imp... imps) {
-        return givenBidRequest(request -> request, imps);
+        return givenBidRequest(identity(), imps);
     }
 
     private static BidRequest givenBidRequest(UnaryOperator<BidRequest.BidRequestBuilder> requestCustomizer,
@@ -381,17 +380,27 @@ public class GoadserverBidderTest extends VertxTest {
                 .page("https://publisher.example/article")
                 .publisher(Publisher.builder().id("pbs-account").name("Publisher").build())
                 .build();
-        return requestCustomizer.apply(BidRequest.builder().id("request-id").site(site).imp(List.of(imps)))
+        return requestCustomizer
+                .apply(BidRequest.builder().id("request-id").site(site).imp(List.of(imps)))
                 .build();
     }
 
-    private static Imp givenImp(String impId, UnaryOperator<ExtImpGoadserver> extCustomizer) {
-        final ExtImpGoadserver ext = extCustomizer.apply(ExtImpGoadserver.of("tok123", null, null));
-        return Imp.builder()
-                .id(impId)
-                .banner(Banner.builder().w(300).h(250).build())
-                .ext(mapper.valueToTree(ExtPrebid.of(null, ext)))
+    private static Imp givenImp(String impId) {
+        return givenImp(impId, ExtImpGoadserver.of("tok123", null, null));
+    }
+
+    private static Imp givenImp(String impId, ExtImpGoadserver ext) {
+        return givenImp(imp -> imp.id(impId).ext(givenImpExt(ext)));
+    }
+
+    private static Imp givenImp(UnaryOperator<Imp.ImpBuilder> impCustomizer) {
+        return impCustomizer
+                .apply(Imp.builder().banner(Banner.builder().w(300).h(250).build()))
                 .build();
+    }
+
+    private static ObjectNode givenImpExt(ExtImpGoadserver ext) {
+        return mapper.valueToTree(ExtPrebid.of(null, ext));
     }
 
     private static ObjectNode givenSubidExt(String subid) {

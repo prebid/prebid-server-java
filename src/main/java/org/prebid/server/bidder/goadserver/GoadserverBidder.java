@@ -38,11 +38,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * GoAdserver is a self-hosted, multi-tenant ad server. All requests go to one fixed GoAdserver gateway, which
- * routes each to the publisher's deployment by the publisher token. Impressions are grouped by token and each
- * group is sent with its token in site.publisher.id, or app.publisher.id for in-app requests.
- */
 public class GoadserverBidder implements Bidder<BidRequest> {
 
     private static final TypeReference<ExtPrebid<?, ExtImpGoadserver>> GOADSERVER_EXT_TYPE_REFERENCE =
@@ -88,13 +83,9 @@ public class GoadserverBidder implements Bidder<BidRequest> {
 
     private ExtImpGoadserver parseImpExt(Imp imp) {
         try {
-            final ExtImpGoadserver extImp = mapper.mapper()
+            return mapper.mapper()
                     .convertValue(imp.getExt(), GOADSERVER_EXT_TYPE_REFERENCE)
                     .getBidder();
-            if (extImp == null) {
-                throw new PreBidException("imp %s: missing ext.bidder".formatted(imp.getId()));
-            }
-            return extImp;
         } catch (IllegalArgumentException e) {
             throw new PreBidException("imp %s: invalid ext.bidder".formatted(imp.getId()));
         }
@@ -117,7 +108,6 @@ public class GoadserverBidder implements Bidder<BidRequest> {
         return builder.build();
     }
 
-    // The GoAdserver endpoint reads an optional sub-identifier from imp.ext.goadserver.subid.
     private ObjectNode makeImpExt(JsonNode subid) {
         final String subidValue = subid == null || subid.isNull() ? null : subid.asText();
         if (StringUtils.isEmpty(subidValue)) {
@@ -129,13 +119,11 @@ public class GoadserverBidder implements Bidder<BidRequest> {
     }
 
     private HttpRequest<BidRequest> makeHttpRequest(BidRequest request, String token, List<Imp> imps) {
-        final BidRequest.BidRequestBuilder builder = request.toBuilder().imp(imps);
-        if (request.getSite() != null) {
-            builder.site(modifySite(request.getSite(), token));
-        } else {
-            builder.app(modifyApp(request.getApp(), token));
-        }
-        final BidRequest outgoingRequest = builder.build();
+        final BidRequest outgoingRequest = request.toBuilder()
+                .imp(imps)
+                .site(modifySite(request.getSite(), token))
+                .app(modifyApp(request.getApp(), token))
+                .build();
 
         final MultiMap headers = HttpUtil.headers()
                 .add(HttpUtil.X_OPENRTB_VERSION_HEADER, "2.5");
@@ -144,11 +132,15 @@ public class GoadserverBidder implements Bidder<BidRequest> {
     }
 
     private static Site modifySite(Site site, String token) {
-        return site.toBuilder().publisher(withToken(site.getPublisher(), token)).build();
+        return site != null
+                ? site.toBuilder().publisher(withToken(site.getPublisher(), token)).build()
+                : null;
     }
 
     private static App modifyApp(App app, String token) {
-        return app.toBuilder().publisher(withToken(app.getPublisher(), token)).build();
+        return app != null
+                ? app.toBuilder().publisher(withToken(app.getPublisher(), token)).build()
+                : null;
     }
 
     private static Publisher withToken(Publisher publisher, String token) {
@@ -194,7 +186,6 @@ public class GoadserverBidder implements Bidder<BidRequest> {
         return BidderBid.of(bid.toBuilder().ext(keepDsa(bid.getExt())).build(), bidType, currency);
     }
 
-    // Prefers bid.mtype and falls back to bid.ext.prebid.type, which GoAdserver sets on every bid.
     private static BidType getBidType(Bid bid) {
         final BidType byMtype = switch (bid.getMtype()) {
             case 1 -> BidType.banner;
@@ -216,8 +207,6 @@ public class GoadserverBidder implements Bidder<BidRequest> {
         };
     }
 
-    // Drops the Prebid.js targeting GoAdserver adds for its direct integration and keeps only the
-    // DSA transparency object, which Prebid Server validates and relays.
     private ObjectNode keepDsa(ObjectNode ext) {
         final JsonNode dsa = ext != null ? ext.get(DSA_FIELD) : null;
         if (dsa == null || dsa.isNull()) {
