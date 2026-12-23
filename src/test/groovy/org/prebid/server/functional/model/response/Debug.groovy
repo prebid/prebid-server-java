@@ -1,5 +1,6 @@
 package org.prebid.server.functional.model.response
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.databind.PropertyNamingStrategies
 import com.fasterxml.jackson.databind.annotation.JsonNaming
 import groovy.transform.ToString
@@ -18,6 +19,8 @@ class Debug {
     DebugPrivacy privacy
     PgMetrics pgmetrics
     Trace trace
+    @JsonProperty("as")
+    DebugAdServer adServer
 
     Map<String, List<BidderCall>> getBidders() {
         def result = httpcalls?.findAll { it.key != "cache" }

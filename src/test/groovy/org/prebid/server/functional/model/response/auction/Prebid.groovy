@@ -16,4 +16,5 @@ class Prebid {
     Map passThrough
     Video storedRequestAttributes
     Integer rank
+    AdServerDeal deal
 }

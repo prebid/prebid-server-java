@@ -63,19 +63,18 @@ class Bidder extends NetworkScaffolding {
                 .build()
     }
 
-    @Override
-    void setResponse() {
-        setResponseWithDelay(0)
+    void setResponse(String body = DEFAULT_BODY_RESPONSE) {
+        setResponseWithDelay(0, body)
     }
 
-    void setResponseWithDelay(Integer delayTimeoutMillisecond = 5_000) {
+    void setResponseWithDelay(Integer delayTimeoutMillisecond = 5_000, String body = DEFAULT_BODY_RESPONSE) {
         wireMockClient.register(post(urlPathEqualTo(endpoint))
                 .atPriority(Integer.MAX_VALUE)
                 .willReturn(aResponse()
                         .withStatus(SC_OK)
                         .withFixedDelay(delayTimeoutMillisecond)
                         .withTransformers("response-template")
-                        .withBody(DEFAULT_BODY_RESPONSE)))
+                        .withBody(body)))
     }
 
     List<BidRequest> getBidderRequests(String bidRequestId) {

@@ -56,4 +56,6 @@ class Prebid {
     Map<String, String> bidders
     String outputFormat
     String outputModule
+    @JsonProperty("as")
+    RequestPrebidAdServer adServer
 }
