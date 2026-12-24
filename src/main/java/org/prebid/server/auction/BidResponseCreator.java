@@ -24,6 +24,7 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.tuple.Pair;
+import org.prebid.server.auction.aliases.BidderAliases;
 import org.prebid.server.auction.categorymapping.CategoryMappingService;
 import org.prebid.server.auction.externalortb.StoredRequestProcessor;
 import org.prebid.server.auction.model.AuctionContext;
@@ -236,6 +237,7 @@ public class BidResponseCreator {
                                                     AuctionContext auctionContext,
                                                     EventsContext eventsContext) {
 
+        final BidderAliases aliases = aliases(auctionContext.getBidRequest());
         final List<BidderResponse> result = new ArrayList<>();
 
         for (final BidderResponse bidderResponse : bidderResponses) {
@@ -247,7 +249,7 @@ public class BidResponseCreator {
                 final BidType bidType = bidderBid.getType();
 
                 final Bid updatedBid = updateBid(
-                        receivedBid, bidType, bidder, videoStoredDataResult, auctionContext, eventsContext);
+                        receivedBid, bidType, bidder, videoStoredDataResult, auctionContext, eventsContext, aliases);
                 modifiedBidderBids.add(bidderBid.toBuilder().bid(updatedBid).build());
             }
 
@@ -258,12 +260,21 @@ public class BidResponseCreator {
         return Future.succeededFuture(result);
     }
 
+    private BidderAliases aliases(BidRequest bidRequest) {
+        final ExtRequest ext = bidRequest.getExt();
+        final ExtRequestPrebid prebid = ext != null ? ext.getPrebid() : null;
+        final Map<String, String> aliases = prebid != null ? prebid.getAliases() : null;
+        final Map<String, Integer> aliasgvlids = prebid != null ? prebid.getAliasgvlids() : null;
+        return BidderAliases.of(aliases, aliasgvlids, bidderCatalog);
+    }
+
     private Bid updateBid(Bid bid,
                           BidType bidType,
                           String bidder,
                           VideoStoredDataResult videoStoredDataResult,
                           AuctionContext auctionContext,
-                          EventsContext eventsContext) {
+                          EventsContext eventsContext,
+                          BidderAliases aliases) {
 
         final Account account = auctionContext.getAccount();
         final List<String> debugWarnings = auctionContext.getDebugWarnings();
@@ -280,6 +291,7 @@ public class BidResponseCreator {
                         account,
                         eventsContext,
                         effectiveBidId,
+                        aliases,
                         debugWarnings))
                 .ext(updateBidExt(
                         bid,
@@ -306,6 +318,7 @@ public class BidResponseCreator {
                                 Account account,
                                 EventsContext eventsContext,
                                 String effectiveBidId,
+                                BidderAliases aliases,
                                 List<String> debugWarnings) {
 
         final String bidAdm = bid.getAdm();
@@ -317,6 +330,7 @@ public class BidResponseCreator {
                 effectiveBidId,
                 account.getId(),
                 eventsContext,
+                aliases,
                 debugWarnings)
                 : bidAdm;
     }

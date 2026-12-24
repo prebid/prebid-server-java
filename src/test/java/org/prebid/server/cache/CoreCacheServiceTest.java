@@ -729,7 +729,7 @@ public class CoreCacheServiceTest extends VertxTest {
         final BidInfo bidInfo1 = givenBidInfo(
                 builder -> builder.id("bid1").impid("impId1").adm("adm"), BidType.video, "bidder");
 
-        given(vastModifier.createBidVastXml(any(), any(), any(), any(), any(), any(), any())).willReturn("adm");
+        given(vastModifier.createBidVastXml(any(), any(), any(), any(), any(), any(), any(), any())).willReturn("adm");
 
         // when
         target.cacheBidsOpenrtb(
