@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.prebid.server.auction.aliases.BidderAliases;
 import org.prebid.server.bidder.BidderCatalog;
 import org.prebid.server.cache.proto.request.bid.BidPutObject;
 import org.prebid.server.events.EventsContext;
@@ -20,11 +21,13 @@ import java.util.List;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptySet;
 import static java.util.Collections.singleton;
+import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mock.Strictness.LENIENT;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 public class VastModifierTest {
@@ -45,6 +48,8 @@ public class VastModifierTest {
     @Mock
     private Metrics metrics;
 
+    private BidderAliases aliases;
+
     private VastModifier target;
 
     @BeforeEach
@@ -53,6 +58,8 @@ public class VastModifierTest {
                 .willReturn(VAST_URL_TRACKING);
 
         given(bidderCatalog.isModifyingVastXmlAllowed(any())).willReturn(true);
+
+        aliases = BidderAliases.of(singletonMap("alias", BIDDER), null, bidderCatalog);
 
         target = new VastModifier(bidderCatalog, eventsService, metrics);
     }
@@ -124,17 +131,80 @@ public class VastModifierTest {
 
         // when
         final String result = target
-                .createBidVastXml(BIDDER, adm(), BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, adm(), BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         assertThat(result).isEqualTo(adm());
     }
 
     @Test
+    public void createBidVastXmlShouldModifyWhenBidderIsAllowed() {
+        // given
+        given(bidderCatalog.isModifyingVastXmlAllowed(any())).willReturn(false);
+        given(bidderCatalog.isModifyingVastXmlAllowed(BIDDER)).willReturn(true);
+
+        // when
+        final String result = target.createBidVastXml(
+                BIDDER, "<InLine></InLine>", BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
+
+        // then
+        verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
+        assertThat(result)
+                .isEqualTo("<InLine><Impression><![CDATA[" + VAST_URL_TRACKING + "]]></Impression></InLine>");
+    }
+
+    @Test
+    public void createBidVastXmlShouldModifyWhenRequestAliasResolvesToAllowedBidder() {
+        // given
+        given(bidderCatalog.isModifyingVastXmlAllowed(any())).willReturn(false);
+        given(bidderCatalog.isModifyingVastXmlAllowed(BIDDER)).willReturn(true);
+
+        // when
+        final String result = target.createBidVastXml(
+                "alias", "<InLine></InLine>", BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
+
+        // then
+        verify(eventsService).vastUrlTracking(BID_ID, "alias", ACCOUNT_ID, eventsContext());
+        assertThat(result)
+                .isEqualTo("<InLine><Impression><![CDATA[" + VAST_URL_TRACKING + "]]></Impression></InLine>");
+    }
+
+    @Test
+    public void createBidVastXmlShouldNotModifyWhenRequestAliasResolvesToNotAllowedBidder() {
+        // given
+        given(bidderCatalog.isModifyingVastXmlAllowed(BIDDER)).willReturn(false);
+
+        // when
+        final String result = target.createBidVastXml(
+                "alias", "<InLine></InLine>", BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
+
+        // then
+        verifyNoInteractions(eventsService);
+        assertThat(result).isEqualTo("<InLine></InLine>");
+    }
+
+    @Test
+    public void createBidVastXmlShouldUseOwnSettingOfAliasDefinedInConfig() {
+        // given
+        given(bidderCatalog.isModifyingVastXmlAllowed(any())).willReturn(false);
+        given(bidderCatalog.isModifyingVastXmlAllowed("alias")).willReturn(true);
+        given(bidderCatalog.isValidName("alias")).willReturn(true);
+
+        // when
+        final String result = target.createBidVastXml(
+                "alias", "<InLine></InLine>", BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
+
+        // then
+        verify(eventsService).vastUrlTracking(BID_ID, "alias", ACCOUNT_ID, eventsContext());
+        assertThat(result)
+                .isEqualTo("<InLine><Impression><![CDATA[" + VAST_URL_TRACKING + "]]></Impression></InLine>");
+    }
+
+    @Test
     public void createBidVastXmlShouldInjectBidNurlWhenBidAdmIsNullAndEventsDisabledByAccount() {
         // when
-        final String result = target
-                .createBidVastXml(BIDDER, null, BID_NURL, BID_ID, ACCOUNT_ID, givenEventsContext(false), emptyList());
+        final String result = target.createBidVastXml(
+                BIDDER, null, BID_NURL, BID_ID, ACCOUNT_ID, givenEventsContext(false), aliases, emptyList());
 
         // then
         assertThat(result).isEqualTo(modifiedAdm(BID_NURL));
@@ -143,8 +213,8 @@ public class VastModifierTest {
     @Test
     public void createBidVastXmlShouldInjectBidNurlWhenBidAdmIsEmptyAndEventsDisabledByAccount() {
         // when
-        final String result = target
-                .createBidVastXml(BIDDER, "", BID_NURL, BID_ID, ACCOUNT_ID, givenEventsContext(false), emptyList());
+        final String result = target.createBidVastXml(
+                BIDDER, "", BID_NURL, BID_ID, ACCOUNT_ID, givenEventsContext(false), aliases, emptyList());
 
         // then
         assertThat(result).isEqualTo(modifiedAdm(BID_NURL));
@@ -153,8 +223,8 @@ public class VastModifierTest {
     @Test
     public void createBidVastXmlShouldReturnAdmWhenBidAdmIsPresentAndEventsDisabledByAccount() {
         // when
-        final String result = target
-                .createBidVastXml(BIDDER, adm(), BID_NURL, BID_ID, ACCOUNT_ID, givenEventsContext(false), emptyList());
+        final String result = target.createBidVastXml(
+                BIDDER, adm(), BID_NURL, BID_ID, ACCOUNT_ID, givenEventsContext(false), aliases, emptyList());
 
         // then
         assertThat(result).isEqualTo(adm());
@@ -165,7 +235,7 @@ public class VastModifierTest {
         // when
         final String bidAdm = "<Wrapper><Impression>http:/test.com</Impression></Wrapper>";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -179,7 +249,7 @@ public class VastModifierTest {
         // when
         final String bidAdm = "<Wrapper><  impreSSion garbage >http:/test.com<  /ImPression  garbage ></Wrapper>";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -194,7 +264,7 @@ public class VastModifierTest {
         final String bidAdm = "<InLine><Impression>http:/test.com</Impression>"
                 + "<Impression>http:/test2.com</Impression><Creatives></Creatives></InLine>";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -210,7 +280,7 @@ public class VastModifierTest {
         final String bidAdm = "<InLine>< Impression  >http:/test.com<   /Impression  >"
                 + "<ImprEssion garbage>http:/test2.com<  /ImPRession garbage><Creatives></Creatives></InLine>";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -225,7 +295,7 @@ public class VastModifierTest {
         // when
         final String bidAdm = "<InLine></InLine>";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -238,7 +308,7 @@ public class VastModifierTest {
         // when
         final String bidAdm = "<InLine></SomeTag>";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -251,7 +321,7 @@ public class VastModifierTest {
         // when
         final String bidAdm = "<wrapper><Impression>http:/test.com</Impression></wrapper>";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -265,7 +335,7 @@ public class VastModifierTest {
         // when
         final String bidAdm = "<  wraPPer garbage><Impression>http:/test.com</Impression><  / wraPPer garbage>";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -279,7 +349,7 @@ public class VastModifierTest {
         // when
         final String bidAdm = "<wrapper></wrapper>";
         final String result = target.createBidVastXml(
-                BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -294,7 +364,7 @@ public class VastModifierTest {
         final String bidAdm = "<  wraPPer garbage>< / wrapPer  garbage>";
         final String result = target
                 .createBidVastXml(BIDDER, bidAdm, BID_NURL,
-                        BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                        BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -309,7 +379,7 @@ public class VastModifierTest {
         // when
         final String bidAdm = "<wrapper><someTag>";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -322,7 +392,7 @@ public class VastModifierTest {
         // when
         final String bidAdm = "<Inline><Impression>http:/test.com</Impression></Inline>";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -336,7 +406,7 @@ public class VastModifierTest {
         // when
         final String bidAdm = "<  InLIne garbage ><Impression>http:/test.com</Impression></  Inline garbage >";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -350,7 +420,7 @@ public class VastModifierTest {
         // when
         final String bidAdm = "<InLine></InLine>";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -363,7 +433,7 @@ public class VastModifierTest {
         // when
         final String bidAdm = "<  InLIne garbage >< / InLIne garbage >";
         final String result = target
-                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), emptyList());
+                .createBidVastXml(BIDDER, bidAdm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, emptyList());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -378,7 +448,7 @@ public class VastModifierTest {
         final String adm = "<Impression>http:/test.com</Impression>";
         final List<String> warnings = new ArrayList<>();
         final String result = target
-                .createBidVastXml(BIDDER, adm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), warnings);
+                .createBidVastXml(BIDDER, adm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, warnings);
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -393,7 +463,7 @@ public class VastModifierTest {
         final String adm = "<wrappergarbage></wrapper>";
         final List<String> warnings = new ArrayList<>();
         final String result = target
-                .createBidVastXml(BIDDER, adm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), warnings);
+                .createBidVastXml(BIDDER, adm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, warnings);
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -408,7 +478,7 @@ public class VastModifierTest {
         final String adm = "<inlinegarbage></inline>";
         final List<String> warnings = new ArrayList<>();
         final String result = target
-                .createBidVastXml(BIDDER, adm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), warnings);
+                .createBidVastXml(BIDDER, adm, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, warnings);
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());
@@ -422,7 +492,7 @@ public class VastModifierTest {
         // when
         final String admWithNoImpression = "no impression";
         final String result = target.createBidVastXml(
-                BIDDER, admWithNoImpression, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), new ArrayList<>());
+                BIDDER, admWithNoImpression, BID_NURL, BID_ID, ACCOUNT_ID, eventsContext(), aliases, new ArrayList<>());
 
         // then
         verify(eventsService).vastUrlTracking(BID_ID, BIDDER, ACCOUNT_ID, eventsContext());

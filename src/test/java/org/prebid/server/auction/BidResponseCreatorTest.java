@@ -68,6 +68,7 @@ import org.prebid.server.hooks.execution.model.HookStageExecutionResult;
 import org.prebid.server.hooks.execution.v1.bidder.AllProcessedBidResponsesPayloadImpl;
 import org.prebid.server.hooks.execution.v1.bidder.BidderResponsePayloadImpl;
 import org.prebid.server.identity.IdGenerator;
+import org.prebid.server.metric.Metrics;
 import org.prebid.server.proto.openrtb.ext.ExtIncludeBrandCategory;
 import org.prebid.server.proto.openrtb.ext.request.ExtDeal;
 import org.prebid.server.proto.openrtb.ext.request.ExtDealLine;
@@ -173,7 +174,7 @@ public class BidResponseCreatorTest extends VertxTest {
 
     @Mock
     private CoreCacheService coreCacheService;
-    @Mock
+    @Mock(strictness = LENIENT)
     private BidderCatalog bidderCatalog;
     @Mock
     private VastModifier vastModifier;
@@ -569,7 +570,7 @@ public class BidResponseCreatorTest extends VertxTest {
                 .with(toAuctionParticipant(bidderResponses));
 
         final String modifiedAdm = "modifiedAdm";
-        given(vastModifier.createBidVastXml(any(), any(), any(), any(), any(), any(), any()))
+        given(vastModifier.createBidVastXml(any(), any(), any(), any(), any(), any(), any(), any()))
                 .willReturn(modifiedAdm);
 
         // just a stub to get through method call chain
@@ -594,6 +595,7 @@ public class BidResponseCreatorTest extends VertxTest {
                         eq(bidId1),
                         eq(accountId),
                         eq(expectedEventContext),
+                        any(),
                         eq(emptyList()));
 
         final ArgumentCaptor<List<BidInfo>> bidInfoCaptor = ArgumentCaptor.forClass(List.class);
@@ -633,7 +635,8 @@ public class BidResponseCreatorTest extends VertxTest {
 
         final String modifiedVast = "modifiedVast";
         given(vastModifier
-                .createBidVastXml(anyString(), anyString(), anyString(), anyString(), anyString(), any(), any()))
+                .createBidVastXml(
+                        anyString(), anyString(), anyString(), anyString(), anyString(), any(), any(), any()))
                 .willReturn(modifiedVast);
 
         // when
@@ -646,7 +649,53 @@ public class BidResponseCreatorTest extends VertxTest {
                 .containsOnly(modifiedVast);
 
         verify(vastModifier)
-                .createBidVastXml(eq(bidder), eq(BID_ADM), eq(BID_NURL), eq(bidId), eq("accountId"), any(), any());
+                .createBidVastXml(
+                        eq(bidder), eq(BID_ADM), eq(BID_NURL), eq(bidId), eq("accountId"), any(), any(), any());
+    }
+
+    @Test
+    public void shouldAddVastTrackingWhenBidderIsAliasDefinedInRequest() {
+        // given
+        given(bidderCatalog.isModifyingVastXmlAllowed("bidder")).willReturn(true);
+        given(eventsService.vastUrlTracking(eq("bidId"), eq("alias"), eq("accountId"), any()))
+                .willReturn("http://event-url");
+
+        vastModifier = new VastModifier(bidderCatalog, eventsService, mock(Metrics.class));
+        target = givenBidResponseCreator(0, false);
+
+        final Account account = Account.builder()
+                .id("accountId")
+                .auction(AccountAuctionConfig.builder()
+                        .events(AccountEventsConfig.of(true))
+                        .build())
+                .build();
+
+        final Bid bid = Bid.builder()
+                .id("bidId")
+                .price(BigDecimal.ONE)
+                .adm("<InLine></InLine>")
+                .impid(IMP_ID)
+                .build();
+        final List<BidderResponse> bidderResponses = singletonList(
+                BidderResponse.of("alias", givenSeatBid(BidderBid.of(bid, video, "alias", "USD")), 100));
+
+        final AuctionContext auctionContext = givenAuctionContext(
+                givenBidRequest(
+                        identity(),
+                        extBuilder -> extBuilder.aliases(singletonMap("alias", "bidder")),
+                        givenImp()),
+                contextBuilder -> contextBuilder
+                        .account(account)
+                        .auctionParticipations(toAuctionParticipant(bidderResponses)));
+
+        // when
+        final BidResponse bidResponse = target.create(auctionContext, CACHE_INFO, MULTI_BIDS).result();
+
+        // then
+        assertThat(bidResponse.getSeatbid())
+                .flatExtracting(SeatBid::getBid)
+                .extracting(Bid::getAdm)
+                .containsExactly("<InLine><Impression><![CDATA[http://event-url]]></Impression></InLine>");
     }
 
     @SuppressWarnings("unchecked")

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.prebid.server.auction.aliases.BidderAliases;
 import org.prebid.server.bidder.BidderCatalog;
 import org.prebid.server.cache.proto.request.bid.BidPutObject;
 import org.prebid.server.events.EventsContext;
@@ -77,9 +78,10 @@ public class VastModifier {
                                    String eventBidId,
                                    String accountId,
                                    EventsContext eventsContext,
+                                   BidderAliases aliases,
                                    List<String> debugWarnings) {
 
-        if (!bidderCatalog.isModifyingVastXmlAllowed(bidder)) {
+        if (!bidderCatalog.isModifyingVastXmlAllowed(aliases.resolveBidder(bidder))) {
             return bidAdm;
         }
 
