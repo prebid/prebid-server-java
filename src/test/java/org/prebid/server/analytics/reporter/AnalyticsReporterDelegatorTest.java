@@ -1,5 +1,6 @@
 package org.prebid.server.analytics.reporter;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.IntNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -659,6 +660,84 @@ public class AnalyticsReporterDelegatorTest extends VertxTest {
                 .isEqualTo(expectedExtRequestPrebid);
     }
 
+    @Test
+    public void shouldNotExposeAuctionEventAccountConfigOfOneReporterToAnother() {
+        // given
+        final AuctionContext auctionContext = givenAuctionContextWithAccountConfig(mapper.createObjectNode());
+
+        // when
+        target.processEvent(AuctionEvent.builder().auctionContext(auctionContext).build(), TcfContext.empty());
+
+        // then
+        final ArgumentCaptor<AuctionEvent> firstCaptor = ArgumentCaptor.forClass(AuctionEvent.class);
+        verify(firstReporter).processEvent(firstCaptor.capture());
+        assertThat(analyticsNodeFrom(firstCaptor.getValue().getAuctionContext()))
+                .isEqualTo(mapper.valueToTree(Map.of("logAnalytics", Map.of("property1", "value1"))));
+
+        final ArgumentCaptor<AuctionEvent> secondCaptor = ArgumentCaptor.forClass(AuctionEvent.class);
+        verify(secondReporter).processEvent(secondCaptor.capture());
+        assertThat(analyticsNodeFrom(secondCaptor.getValue().getAuctionContext()))
+                .isEqualTo(mapper.valueToTree(Map.of("adapter", Map.of("property2", "value2"))));
+    }
+
+    @Test
+    public void shouldNotExposeAmpEventAccountConfigOfOneReporterToAnother() {
+        // given
+        final AuctionContext auctionContext = givenAuctionContextWithAccountConfig(mapper.createObjectNode());
+
+        // when
+        target.processEvent(AmpEvent.builder().auctionContext(auctionContext).build(), TcfContext.empty());
+
+        // then
+        final ArgumentCaptor<AmpEvent> firstCaptor = ArgumentCaptor.forClass(AmpEvent.class);
+        verify(firstReporter).processEvent(firstCaptor.capture());
+        assertThat(analyticsNodeFrom(firstCaptor.getValue().getAuctionContext()))
+                .isEqualTo(mapper.valueToTree(Map.of("logAnalytics", Map.of("property1", "value1"))));
+
+        final ArgumentCaptor<AmpEvent> secondCaptor = ArgumentCaptor.forClass(AmpEvent.class);
+        verify(secondReporter).processEvent(secondCaptor.capture());
+        assertThat(analyticsNodeFrom(secondCaptor.getValue().getAuctionContext()))
+                .isEqualTo(mapper.valueToTree(Map.of("adapter", Map.of("property2", "value2"))));
+    }
+
+    @Test
+    public void shouldNotExposeVideoEventAccountConfigOfOneReporterToAnother() {
+        // given
+        final AuctionContext auctionContext = givenAuctionContextWithAccountConfig(mapper.createObjectNode());
+
+        // when
+        target.processEvent(VideoEvent.builder().auctionContext(auctionContext).build(), TcfContext.empty());
+
+        // then
+        final ArgumentCaptor<VideoEvent> firstCaptor = ArgumentCaptor.forClass(VideoEvent.class);
+        verify(firstReporter).processEvent(firstCaptor.capture());
+        assertThat(analyticsNodeFrom(firstCaptor.getValue().getAuctionContext()))
+                .isEqualTo(mapper.valueToTree(Map.of("logAnalytics", Map.of("property1", "value1"))));
+
+        final ArgumentCaptor<VideoEvent> secondCaptor = ArgumentCaptor.forClass(VideoEvent.class);
+        verify(secondReporter).processEvent(secondCaptor.capture());
+        assertThat(analyticsNodeFrom(secondCaptor.getValue().getAuctionContext()))
+                .isEqualTo(mapper.valueToTree(Map.of("adapter", Map.of("property2", "value2"))));
+    }
+
+    @Test
+    public void shouldNotMutateOriginalRequestWhenAccountConfigIsMerged() {
+        // given
+        final ObjectNode analyticsNode = mapper.createObjectNode();
+        analyticsNode.putObject("logAnalytics").put("property3", "requestValue3");
+        final AuctionContext auctionContext = givenAuctionContextWithAccountConfig(analyticsNode);
+
+        // when
+        target.processEvent(AuctionEvent.builder().auctionContext(auctionContext).build(), TcfContext.empty());
+
+        // then
+        assertThat(analyticsNodeFrom(captureAuctionEvent(firstReporter).getAuctionContext()))
+                .isEqualTo(mapper.valueToTree(Map.of(
+                        "logAnalytics", Map.of("property1", "value1", "property3", "requestValue3"))));
+        assertThat(analyticsNode)
+                .isEqualTo(mapper.valueToTree(Map.of("logAnalytics", Map.of("property3", "requestValue3"))));
+    }
+
     @SuppressWarnings("unchecked")
     private static Answer<Object> withNullAndInvokeHandler() {
         return invocation -> {
@@ -688,5 +767,22 @@ public class AnalyticsReporterDelegatorTest extends VertxTest {
                         .bidRequest(bidRequestCustomizer.apply(BidRequest.builder()).build())
                         .build())
                 .build();
+    }
+
+    private static AuctionContext givenAuctionContextWithAccountConfig(ObjectNode analyticsNode) {
+        return AuctionContext.builder()
+                .account(Account.builder()
+                        .analytics(AccountAnalyticsConfig.of(true, null, Map.of(
+                                "logAnalytics", mapper.createObjectNode().put("property1", "value1"),
+                                "adapter", mapper.createObjectNode().put("property2", "value2"))))
+                        .build())
+                .bidRequest(BidRequest.builder()
+                        .ext(ExtRequest.of(ExtRequestPrebid.builder().analytics(analyticsNode).build()))
+                        .build())
+                .build();
+    }
+
+    private static JsonNode analyticsNodeFrom(AuctionContext auctionContext) {
+        return auctionContext.getBidRequest().getExt().getPrebid().getAnalytics();
     }
 }
