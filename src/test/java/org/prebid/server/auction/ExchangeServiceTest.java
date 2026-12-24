@@ -87,6 +87,7 @@ import org.prebid.server.hooks.execution.model.ExecutionStatus;
 import org.prebid.server.hooks.execution.model.GroupExecutionOutcome;
 import org.prebid.server.hooks.execution.model.HookExecutionContext;
 import org.prebid.server.hooks.execution.model.HookExecutionOutcome;
+import org.prebid.server.hooks.execution.model.HookHttpEndpoint;
 import org.prebid.server.hooks.execution.model.HookId;
 import org.prebid.server.hooks.execution.model.HookStageExecutionResult;
 import org.prebid.server.hooks.execution.model.Stage;
@@ -103,7 +104,6 @@ import org.prebid.server.log.HttpInteractionLogger;
 import org.prebid.server.metric.MetricName;
 import org.prebid.server.metric.Metrics;
 import org.prebid.server.model.CaseInsensitiveMultiMap;
-import org.prebid.server.model.Endpoint;
 import org.prebid.server.model.HttpRequestContext;
 import org.prebid.server.model.UpdateResult;
 import org.prebid.server.proto.openrtb.ext.ExtPrebid;
@@ -113,7 +113,6 @@ import org.prebid.server.proto.openrtb.ext.request.ExtBidderConfig;
 import org.prebid.server.proto.openrtb.ext.request.ExtBidderConfigOrtb;
 import org.prebid.server.proto.openrtb.ext.request.ExtDooh;
 import org.prebid.server.proto.openrtb.ext.request.ExtGranularityRange;
-import org.prebid.server.proto.openrtb.ext.request.ExtImpAuctionEnvironment;
 import org.prebid.server.proto.openrtb.ext.request.ExtPriceGranularity;
 import org.prebid.server.proto.openrtb.ext.request.ExtRequest;
 import org.prebid.server.proto.openrtb.ext.request.ExtRequestCurrency;
@@ -152,7 +151,6 @@ import org.prebid.server.proto.openrtb.ext.response.ExtModulesTraceInvocationRes
 import org.prebid.server.proto.openrtb.ext.response.ExtModulesTraceStage;
 import org.prebid.server.proto.openrtb.ext.response.ExtModulesTraceStageOutcome;
 import org.prebid.server.proto.openrtb.ext.response.ExtResponseDebug;
-import org.prebid.server.proto.openrtb.ext.response.FledgeAuctionConfig;
 import org.prebid.server.settings.model.Account;
 import org.prebid.server.settings.model.AccountAlternateBidderCodes;
 import org.prebid.server.settings.model.AccountAlternateBidderCodesBidder;
@@ -1311,51 +1309,6 @@ public class ExchangeServiceTest extends VertxTest {
     }
 
     @Test
-    public void shouldPropagateFledgeResponseWithBidderAlias() {
-        // given
-        final FledgeAuctionConfig fledgeAuctionConfig = givenFledgeAuctionConfig("impId");
-        given(httpBidderRequester.requestBids(any(), any(), any(), any(), any(), any(), anyBoolean()))
-                .willReturn(Future.succeededFuture(givenEmptySeatBid()
-                        .toBuilder()
-                        .fledgeAuctionConfigs(List.of(fledgeAuctionConfig))
-                        .build()));
-
-        final BidRequest bidRequest = givenBidRequest(
-                singletonList(Imp.builder()
-                        .id("impId")
-                        .ext(mapper.valueToTree(
-                                Map.of("prebid", singletonMap("bidder", singletonMap("bidderAlias", 1)),
-                                        "ae", 1)))
-                        .build()),
-                builder -> builder.ext(ExtRequest.of(ExtRequestPrebid.builder()
-                        .aliases(singletonMap("bidderAlias", "bidder"))
-                        .build())));
-
-        // when
-        target.holdAuction(givenRequestContext(bidRequest));
-
-        verify(httpBidderRequester, times(1))
-                .requestBids(any(), any(), any(), any(), any(), any(), anyBoolean());
-
-        // then
-        final BidRequest capturedBidRequest = captureBidRequest();
-
-        assertThat(capturedBidRequest.getImp())
-                .extracting(Imp::getExt)
-                .containsOnly(mapper.valueToTree(ExtPrebid.of(null, 1,
-                        ExtImpAuctionEnvironment.ON_DEVICE_IG_AUCTION_FLEDGE)));
-
-        final List<AuctionParticipation> auctionParticipations = captureAuctionParticipations();
-
-        assertThat(auctionParticipations)
-                .hasSize(1)
-                .extracting(AuctionParticipation::getBidderResponse)
-                .extracting(BidderResponse::getSeatBid)
-                .extracting(BidderSeatBid::getFledgeAuctionConfigs)
-                .containsExactly(List.of(fledgeAuctionConfig));
-    }
-
-    @Test
     public void shouldOverrideDebugEnabledFlag() {
         // given
         given(bidderCatalog.isDebugAllowed(anyString())).willReturn(false);
@@ -2136,7 +2089,8 @@ public class ExchangeServiceTest extends VertxTest {
         final ExtRequest extRequest = captureBidRequest().getExt();
         assertThat(extRequest)
                 .extracting(ExtRequest::getPrebid)
-                .extracting(ExtRequestPrebid::getMultibid).asList()
+                .extracting(ExtRequestPrebid::getMultibid)
+                .asInstanceOf(InstanceOfAssertFactories.LIST)
                 .containsExactly(ExtRequestPrebidMultiBid.of("someBidder", null, 3, "prefix"));
     }
 
@@ -2156,7 +2110,8 @@ public class ExchangeServiceTest extends VertxTest {
         final ExtRequest extRequest = captureBidRequest().getExt();
         assertThat(extRequest)
                 .extracting(ExtRequest::getPrebid)
-                .extracting(ExtRequestPrebid::getMultibid).asList()
+                .extracting(ExtRequestPrebid::getMultibid)
+                .asInstanceOf(InstanceOfAssertFactories.LIST)
                 .containsExactly(ExtRequestPrebidMultiBid.of("someBidder", null, 3, null));
     }
 
@@ -3125,6 +3080,22 @@ public class ExchangeServiceTest extends VertxTest {
     }
 
     @Test
+    public void shouldIncrementAccountRequestGotbidsMetricAtMostOncePerRequest() {
+        // given
+        given(httpBidderRequester.requestBids(any(), any(), any(), any(), any(), any(), anyBoolean()))
+                .willReturn(Future.succeededFuture(givenSeatBid(singletonList(
+                        givenBidderBid(Bid.builder().impid("impId").price(TEN).build())))));
+
+        final BidRequest bidRequest = givenBidRequest(givenSingleImp(Map.of("firstBidder", 1, "secondBidder", 2)));
+
+        // when
+        target.holdAuction(givenRequestContext(bidRequest));
+
+        // then
+        verify(metrics, times(1)).updateAccountRequestGotbidsMetric("accountId");
+    }
+
+    @Test
     public void shouldValidateBidsWithExtRequestPrebidAlternateBidderCodes() {
         // given
         given(httpBidderRequester.requestBids(any(), any(), any(), any(), any(), any(), anyBoolean()))
@@ -3295,10 +3266,10 @@ public class ExchangeServiceTest extends VertxTest {
                         .bids(singletonList(givenBidderBid(Bid.builder().impid("impId").price(TEN).build())))
                         .errors(asList(
                                 // two identical errors to verify corresponding metric is submitted only once
-                                BidderError.badInput("rubicon error"),
-                                BidderError.badInput("rubicon error"),
-                                BidderError.badServerResponse("rubicon error"),
-                                BidderError.failedToRequestBids("rubicon failed to request bids"),
+                                BidderError.badInput("magnite error"),
+                                BidderError.badInput("magnite error"),
+                                BidderError.badServerResponse("magnite error"),
+                                BidderError.failedToRequestBids("magnite failed to request bids"),
                                 BidderError.timeout("timeout error"),
                                 BidderError.generic("timeout error")))
                         .build()));
@@ -3363,7 +3334,7 @@ public class ExchangeServiceTest extends VertxTest {
     public void shouldReturnEmptyBidResponseWhenRequestIsRejected() {
         // given
         final AuctionContext auctionContext = AuctionContext.builder()
-                .hookExecutionContext(HookExecutionContext.of(Endpoint.openrtb2_auction))
+                .hookExecutionContext(HookExecutionContext.of(HookHttpEndpoint.POST_AUCTION))
                 .debugContext(DebugContext.empty())
                 .requestRejected(true)
                 .build();
@@ -3390,7 +3361,7 @@ public class ExchangeServiceTest extends VertxTest {
         final BidRequest bidRequest = givenBidRequest(givenSingleImp(singletonMap("bidder", 2)));
         final AuctionContext auctionContext = givenRequestContext(bidRequest).toBuilder()
                 .hookExecutionContext(HookExecutionContext.of(
-                        Endpoint.openrtb2_auction,
+                        HookHttpEndpoint.POST_AUCTION,
                         stageOutcomes(givenAppliedToImpl(identity()))))
                 .debugContext(DebugContext.of(true, true, null))
                 .build();
@@ -3458,7 +3429,7 @@ public class ExchangeServiceTest extends VertxTest {
         final BidRequest bidRequest = givenBidRequest(givenSingleImp(singletonMap("bidder", 2)));
         final AuctionContext auctionContext = givenRequestContext(bidRequest).toBuilder()
                 .hookExecutionContext(HookExecutionContext.of(
-                        Endpoint.openrtb2_auction,
+                        HookHttpEndpoint.POST_AUCTION,
                         stageOutcomes(givenAppliedToImpl(identity()))))
                 .debugContext(DebugContext.of(false, false, TraceLevel.basic))
                 .build();
@@ -3552,7 +3523,7 @@ public class ExchangeServiceTest extends VertxTest {
         final BidRequest bidRequest = givenBidRequest(givenSingleImp(singletonMap("bidder", 2)));
         final AuctionContext auctionContext = givenRequestContext(bidRequest).toBuilder()
                 .hookExecutionContext(HookExecutionContext.of(
-                        Endpoint.openrtb2_auction,
+                        HookHttpEndpoint.POST_AUCTION,
                         stageOutcomes(givenAppliedToImpl(identity()))))
                 .debugContext(DebugContext.of(false, false, TraceLevel.verbose))
                 .build();
@@ -3590,7 +3561,7 @@ public class ExchangeServiceTest extends VertxTest {
         final BidRequest bidRequest = givenBidRequest(givenSingleImp(singletonMap("bidder", 2)));
         final AuctionContext auctionContext = givenRequestContext(bidRequest).toBuilder()
                 .hookExecutionContext(HookExecutionContext.of(
-                        Endpoint.openrtb2_auction,
+                        HookHttpEndpoint.POST_AUCTION,
                         stageOutcomes(givenAppliedToImpl(appliedToImplBuilder -> appliedToImplBuilder
                                 .impIds(asList("impId1", "impId2"))
                                 .response(true)
@@ -3637,7 +3608,7 @@ public class ExchangeServiceTest extends VertxTest {
         final BidRequest bidRequest = givenBidRequest(givenSingleImp(singletonMap("bidder", 2)));
         final AuctionContext auctionContext = givenRequestContext(bidRequest).toBuilder()
                 .hookExecutionContext(HookExecutionContext.of(
-                        Endpoint.openrtb2_auction,
+                        HookHttpEndpoint.POST_AUCTION,
                         stageOutcomes(null)))
                 .debugContext(DebugContext.of(false, false, TraceLevel.verbose))
                 .build();
@@ -3675,7 +3646,7 @@ public class ExchangeServiceTest extends VertxTest {
         final BidRequest bidRequest = givenBidRequest(givenSingleImp(singletonMap("bidder", 2)));
         final AuctionContext auctionContext = givenRequestContext(bidRequest).toBuilder()
                 .hookExecutionContext(HookExecutionContext.of(
-                        Endpoint.openrtb2_auction,
+                        HookHttpEndpoint.POST_AUCTION,
                         stageOutcomes(givenAppliedToImpl(identity()))))
                 .debugContext(DebugContext.of(true, true, TraceLevel.basic))
                 .build();
@@ -3697,7 +3668,7 @@ public class ExchangeServiceTest extends VertxTest {
         // given
         final AuctionContext auctionContext = AuctionContext.builder()
                 .hookExecutionContext(HookExecutionContext.of(
-                        Endpoint.openrtb2_auction,
+                        HookHttpEndpoint.POST_AUCTION,
                         stageOutcomes(givenAppliedToImpl(identity()))))
                 .debugContext(DebugContext.of(true, true, TraceLevel.basic))
                 .requestRejected(true)
@@ -3724,7 +3695,7 @@ public class ExchangeServiceTest extends VertxTest {
         final BidRequest bidRequest = givenBidRequest(givenSingleImp(singletonMap("bidder", 2)));
         final AuctionContext auctionContext = givenRequestContext(bidRequest).toBuilder()
                 .hookExecutionContext(HookExecutionContext.of(
-                        Endpoint.openrtb2_auction,
+                        HookHttpEndpoint.POST_AUCTION,
                         new EnumMap<>(singletonMap(
                                 Stage.entrypoint,
                                 singletonList(StageExecutionOutcome.of("http-request", emptyList()))))))
@@ -3761,7 +3732,7 @@ public class ExchangeServiceTest extends VertxTest {
                 .build();
         final AuctionContext auctionContext = givenRequestContext(bidRequest, account).toBuilder()
                 .hookExecutionContext(HookExecutionContext.of(
-                        Endpoint.openrtb2_auction,
+                        HookHttpEndpoint.POST_AUCTION,
                         stageOutcomes(givenAppliedToImpl(identity()))))
                 .build();
 
@@ -3800,7 +3771,7 @@ public class ExchangeServiceTest extends VertxTest {
                         .build())));
         final AuctionContext auctionContext = givenRequestContext(bidRequest).toBuilder()
                 .hookExecutionContext(HookExecutionContext.of(
-                        Endpoint.openrtb2_auction,
+                        HookHttpEndpoint.POST_AUCTION,
                         stageOutcomes(givenAppliedToImpl(identity()))))
                 .build();
 
@@ -4647,7 +4618,7 @@ public class ExchangeServiceTest extends VertxTest {
                 .account(account)
                 .requestTypeMetric(MetricName.openrtb2web)
                 .timeoutContext(TimeoutContext.of(clock.millis(), timeout, 90))
-                .hookExecutionContext(HookExecutionContext.of(Endpoint.openrtb2_auction))
+                .hookExecutionContext(HookExecutionContext.of(HookHttpEndpoint.POST_AUCTION))
                 .debugContext(DebugContext.empty())
                 .bidRejectionTrackers(new HashMap<>())
                 .activityInfrastructure(activityInfrastructure)
@@ -4659,12 +4630,6 @@ public class ExchangeServiceTest extends VertxTest {
         verify(httpBidderRequester)
                 .requestBids(any(), bidRequestCaptor.capture(), any(), any(), any(), any(), anyBoolean());
         return bidRequestCaptor.getValue().getBidRequest();
-    }
-
-    private List<AuctionParticipation> captureAuctionParticipations() {
-        final ArgumentCaptor<AuctionContext> contextArgumentCaptor = ArgumentCaptor.forClass(AuctionContext.class);
-        verify(bidResponseCreator).create(contextArgumentCaptor.capture(), any(), any());
-        return contextArgumentCaptor.getValue().getAuctionParticipations();
     }
 
     private static BidRequest givenBidRequest(List<Imp> imp,
@@ -4739,13 +4704,6 @@ public class ExchangeServiceTest extends VertxTest {
                         .id("bidId")
                         .price(BigDecimal.ONE)
                         .ext(mapper.valueToTree(ExtPrebid.of(ExtBidPrebid.builder().build(), null))))
-                .build();
-    }
-
-    private static FledgeAuctionConfig givenFledgeAuctionConfig(String impId) {
-        return FledgeAuctionConfig.builder()
-                .impId(impId)
-                .config(mapper.createObjectNode().put("references", impId))
                 .build();
     }
 

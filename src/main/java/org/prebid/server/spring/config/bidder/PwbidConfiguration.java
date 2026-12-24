@@ -25,12 +25,11 @@ public class PwbidConfiguration {
 
     @Bean
     BidderDeps pwbidBidderDeps(BidderConfigurationProperties pwbidConfigurationProperties,
-                                  JacksonMapper mapper) {
+                               JacksonMapper mapper) {
 
         return BidderDepsAssembler.forBidder(BIDDER_NAME)
                 .withConfig(pwbidConfigurationProperties)
                 .bidderCreator(config -> new PwbidBidder(config.getEndpoint(), mapper))
                 .assemble();
     }
-
 }

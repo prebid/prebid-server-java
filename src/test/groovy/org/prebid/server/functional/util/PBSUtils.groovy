@@ -23,6 +23,10 @@ class PBSUtils implements ObjectMapperWrapper {
         new Random().nextInt(upperBound - min) + min
     }
 
+    static int getRandomBinary() {
+        return new Random().nextInt(2)
+    }
+
     static int getRandomNumberWithExclusion(int excludedValue, int min = 0, int max = MAX_VALUE) {
         def value = getRandomNumber(min, max)
         value == excludedValue ? getRandomNumberWithExclusion(excludedValue, min, max) : value
@@ -42,6 +46,13 @@ class PBSUtils implements ObjectMapperWrapper {
         roundDecimal(BigDecimal.valueOf(number), DEFAULT_NUMBER_PRECISION)
     }
 
+    static BigDecimal divide(BigDecimal dividend,
+                             BigDecimal divisor,
+                             int scale = 4,
+                             RoundingMode roundingMode = RoundingMode.HALF_EVEN) {
+        dividend.divide(divisor, scale, roundingMode)
+    }
+
     static BigDecimal roundDecimal(BigDecimal number, int decimalPlaces) {
         number.setScale(decimalPlaces, RoundingMode.HALF_EVEN)
     }
@@ -51,7 +62,7 @@ class PBSUtils implements ObjectMapperWrapper {
     }
 
     static String getRandomSpecialChars(int stringLength = 20) {
-        RandomStringUtils.random(stringLength, "!@#\$%^&*()-_=+[]{}|;:'\",.<>/?")
+        RandomStringUtils.insecure().next(stringLength, "!@#\$%^&*()-_=+[]{}|;:'\",.<>/?")
     }
 
     static String getRandomStringWithSpecials(int stringLength = 20) {
@@ -171,5 +182,9 @@ class PBSUtils implements ObjectMapperWrapper {
         } catch (IllegalArgumentException e) {
             return false
         }
+    }
+
+    static Boolean isApproximatelyEqual(Integer actual, Integer expected, Integer tolerance = 100) {
+        Math.abs(actual - expected) <= tolerance
     }
 }

@@ -3,10 +3,13 @@ package org.prebid.server.bidder.smilewanted;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.iab.openrtb.request.BidRequest;
 import com.iab.openrtb.request.Imp;
+import com.iab.openrtb.response.Bid;
 import com.iab.openrtb.response.BidResponse;
 import com.iab.openrtb.response.SeatBid;
 import io.vertx.core.MultiMap;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.prebid.server.bidder.Bidder;
 import org.prebid.server.bidder.model.BidderBid;
 import org.prebid.server.bidder.model.BidderCall;
@@ -21,6 +24,7 @@ import org.prebid.server.proto.openrtb.ext.request.smilewanted.ExtImpSmilewanted
 import org.prebid.server.proto.openrtb.ext.response.BidType;
 import org.prebid.server.util.BidderUtil;
 import org.prebid.server.util.HttpUtil;
+import org.prebid.server.util.Uri;
 
 import java.util.Collections;
 import java.util.List;
@@ -31,17 +35,17 @@ public class SmileWantedBidder implements Bidder<BidRequest> {
     private static final String SW_INTEGRATION_TYPE = "prebid_server";
     private static final String X_OPENRTB_VERSION = "2.5";
     private static final int DEFAULT_AT = 1;
-    private static final String ZONE_ID_MACRO = "{{ZoneId}}";
+    private static final String ZONE_ID_MACRO = "ZoneId";
 
     private static final TypeReference<ExtPrebid<?, ExtImpSmilewanted>> SMILEWANTED_EXT_TYPE_REFERENCE =
             new TypeReference<>() {
             };
 
-    private final String endpointUrl;
+    private final Uri endpointUrl;
     private final JacksonMapper mapper;
 
     public SmileWantedBidder(String endpointUrl, JacksonMapper mapper) {
-        this.endpointUrl = HttpUtil.validateUrl(Objects.requireNonNull(endpointUrl));
+        this.endpointUrl = Uri.of(endpointUrl);
         this.mapper = Objects.requireNonNull(mapper);
     }
 
@@ -56,8 +60,7 @@ public class SmileWantedBidder implements Bidder<BidRequest> {
         }
 
         final BidRequest outgoingRequest = request.toBuilder().at(DEFAULT_AT).build();
-        final String url = endpointUrl.replace(
-                ZONE_ID_MACRO, HttpUtil.encodeUrl(HttpUtil.validatePathSegment(extImpSmilewanted.getZoneId())));
+        final String url = endpointUrl.replaceMacro(ZONE_ID_MACRO, extImpSmilewanted.getZoneId()).expand();
 
         return Result.withValue(BidderUtil.defaultRequest(
                 outgoingRequest,
@@ -101,15 +104,42 @@ public class SmileWantedBidder implements Bidder<BidRequest> {
         final SeatBid firstSeatBid = bidResponse.getSeatbid().getFirst();
         return CollectionUtils.emptyIfNull(firstSeatBid.getBid()).stream()
                 .filter(Objects::nonNull)
-                .map(bid -> BidderBid.of(bid, getBidType(bid.getImpid(), bidRequest.getImp()), bidResponse.getCur()))
+                .map(bid -> BidderBid.of(bid, getBidType(bid, bidRequest.getImp()), bidResponse.getCur()))
                 .toList();
     }
 
-    private static BidType getBidType(String impid, List<Imp> imps) {
+    private static BidType getBidType(Bid bid, List<Imp> imps) {
+        return switch (bid.getMtype()) {
+            case 1 -> BidType.banner;
+            case 2 -> BidType.video;
+            case 3 -> BidType.audio;
+            case 4 -> BidType.xNative;
+            case null, default -> getBidTypeFromImp(bid, imps);
+        };
+    }
+
+    private static BidType getBidTypeFromImp(Bid bid, List<Imp> imps) {
         for (Imp imp : imps) {
-            if (imp.getId().equals(impid) && imp.getVideo() != null) {
-                return BidType.video;
+            if (imp.getId().equals(bid.getImpid())) {
+                return getBidTypeFromMarkup(bid.getAdm(), imp);
             }
+        }
+        return BidType.banner;
+    }
+
+    private static BidType getBidTypeFromMarkup(String adm, Imp imp) {
+        final boolean isVast = Strings.CS.contains(adm, "<VAST");
+        final boolean isJson = Strings.CS.startsWith(StringUtils.trim(adm), "{");
+        final boolean hasBanner = imp.getBanner() != null;
+
+        if (imp.getVideo() != null && (isVast || !hasBanner)) {
+            return BidType.video;
+        }
+        if (imp.getAudio() != null && (isVast || !hasBanner)) {
+            return BidType.audio;
+        }
+        if (imp.getXNative() != null && (isJson || !hasBanner)) {
+            return BidType.xNative;
         }
         return BidType.banner;
     }

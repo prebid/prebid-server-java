@@ -1,9 +1,13 @@
 adapters:
   seedtag:
     endpoint: "https://s.seedtag.com/c/openrtb?partner=prebidserver"
+    timeout-notification-url: "https://s.seedtag.com/se/hb/timeout"
     endpoint-compression: gzip
     meta-info:
       maintainer-email: prebid@seedtag.com
+      app-media-types:
+        - banner
+        - video
       site-media-types:
         - banner
         - video
@@ -12,6 +16,5 @@ adapters:
     usersync:
       cookie-family-name: seedtag
       iframe:
-        url: https://s.seedtag.com/cs/cookiesync/prebid?gdpr={{gdpr}}&gdpr_consent={{gdpr_consent}}&usp_consent={{us_privacy}}&gpp={{gpp}}&gpp_sid={{gpp_sid}}&redirect={{redirect_url}}
-        support-cors: false
+        url: https://s.seedtag.com/cs/cookiesync/prebid?gdpr={gdpr}&gdpr_consent={gdpr_consent}&usp_consent={us_privacy}&gpp={gpp}&gpp_sid={gpp_sid}&redirect={redirect_url}
         uid-macro: '$UID'

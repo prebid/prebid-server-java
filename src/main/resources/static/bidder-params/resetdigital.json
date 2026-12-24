@@ -6,18 +6,14 @@
   "properties": {
     "pubId": {
       "type": "string",
-      "description": "The publisher's ID provided"
+      "description": "Publisher ID provided by ResetDigital",
+      "minLength": 1
     },
-    "zoneId": {
+    "placement_id": {
       "type": "string",
-      "description": "Zone ID"
-    },
-    "forceBid": {
-      "type": "boolean",
-      "description": "Force bids with a test creative"
+      "description": "Deprecated: use pubId. Used only when pubId is not provided",
+      "minLength": 0
     }
   },
-  "required": [
-    "pubId"
-  ]
+  "additionalProperties": false
 }

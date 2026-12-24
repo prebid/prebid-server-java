@@ -17,6 +17,7 @@ import lombok.Value;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.prebid.server.auction.DebugResolver;
 import org.prebid.server.auction.FpdResolver;
 import org.prebid.server.auction.GeoLocationServiceWrapper;
@@ -31,6 +32,7 @@ import org.prebid.server.auction.model.ConsentType;
 import org.prebid.server.auction.privacy.contextfactory.AmpPrivacyContextFactory;
 import org.prebid.server.auction.versionconverter.BidRequestOrtbVersionConversionManager;
 import org.prebid.server.exception.InvalidRequestException;
+import org.prebid.server.hooks.execution.model.HookHttpEndpoint;
 import org.prebid.server.json.JacksonMapper;
 import org.prebid.server.metric.MetricName;
 import org.prebid.server.model.CaseInsensitiveMultiMap;
@@ -142,7 +144,7 @@ public class AmpRequestFactory {
         final String body = routingContext.body().asString();
 
         final AuctionContext initialAuctionContext = ortb2RequestFactory.createAuctionContext(
-                Endpoint.openrtb2_amp, MetricName.amp);
+                HookHttpEndpoint.AMP, MetricName.amp);
 
         return ortb2RequestFactory.executeEntrypointHooks(routingContext, body, initialAuctionContext)
                 .compose(httpRequest -> parseBidRequest(initialAuctionContext, httpRequest)
@@ -344,9 +346,9 @@ public class AmpRequestFactory {
 
     private static Integer gdprFromQueryStringParams(HttpRequestContext httpRequest) {
         final String gdprAppliesParam = httpRequest.getQueryParams().get(GDPR_APPLIES_PARAM);
-        if (StringUtils.equals(gdprAppliesParam, "true")) {
+        if (Strings.CS.equals(gdprAppliesParam, "true")) {
             return 1;
-        } else if (StringUtils.equals(gdprAppliesParam, "false")) {
+        } else if (Strings.CS.equals(gdprAppliesParam, "false")) {
             return 0;
         }
 
@@ -528,7 +530,7 @@ public class AmpRequestFactory {
      */
     private BidRequest overrideParameters(BidRequest bidRequest, HttpRequestContext httpRequest, List<String> errors) {
         final String requestTargeting = httpRequest.getQueryParams().get(TARGETING_REQUEST_PARAM);
-        final ObjectNode targetingNode = readTargeting(requestTargeting);
+        final ObjectNode targetingNode = readTargeting(requestTargeting, mapper);
         final String referer = implicitParametersExtractor.refererFrom(httpRequest);
         ortbTypesResolver.normalizeTargeting(targetingNode, errors, referer);
 
@@ -545,7 +547,7 @@ public class AmpRequestFactory {
         return bidRequest;
     }
 
-    private ObjectNode readTargeting(String jsonTargeting) {
+    public static ObjectNode readTargeting(String jsonTargeting, JacksonMapper mapper) {
         try {
             final String decodedJsonTargeting = HttpUtil.decodeUrl(jsonTargeting);
             final JsonNode jsonNodeTargeting = decodedJsonTargeting != null
@@ -557,7 +559,7 @@ public class AmpRequestFactory {
         }
     }
 
-    private ObjectNode validateAndGetTargeting(JsonNode jsonNodeTargeting) {
+    private static ObjectNode validateAndGetTargeting(JsonNode jsonNodeTargeting) {
         if (jsonNodeTargeting.isObject()) {
             return (ObjectNode) jsonNodeTargeting;
         } else {

@@ -61,9 +61,10 @@ import org.prebid.server.auction.privacy.enforcement.CcpaEnforcement;
 import org.prebid.server.auction.privacy.enforcement.PrivacyEnforcement;
 import org.prebid.server.auction.privacy.enforcement.PrivacyEnforcementService;
 import org.prebid.server.auction.requestfactory.AmpRequestFactory;
-import org.prebid.server.auction.requestfactory.AuctionRequestFactory;
+import org.prebid.server.auction.requestfactory.GetAuctionRequestFactory;
 import org.prebid.server.auction.requestfactory.Ortb2ImplicitParametersResolver;
 import org.prebid.server.auction.requestfactory.Ortb2RequestFactory;
+import org.prebid.server.auction.requestfactory.PostAuctionRequestFactory;
 import org.prebid.server.auction.requestfactory.VideoRequestFactory;
 import org.prebid.server.auction.versionconverter.BidRequestOrtbVersionConversionManager;
 import org.prebid.server.auction.versionconverter.BidRequestOrtbVersionConverterFactory;
@@ -141,7 +142,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Scope;
 import org.springframework.context.annotation.ScopedProxyMode;
 
-import jakarta.validation.constraints.Min;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -470,8 +470,7 @@ public class ServiceConfiguration {
     }
 
     @Bean
-    AuctionRequestFactory auctionRequestFactory(
-            @Value("${auction.max-request-size}") @Min(0) int maxRequestSize,
+    PostAuctionRequestFactory auctionRequestFactory(
             Ortb2RequestFactory ortb2RequestFactory,
             StoredRequestProcessor storedRequestProcessor,
             ProfilesProcessor profilesProcessor,
@@ -487,8 +486,7 @@ public class ServiceConfiguration {
             GeoLocationServiceWrapper geoLocationServiceWrapper,
             BidAdjustmentsEnricher bidAdjustmentsEnricher) {
 
-        return new AuctionRequestFactory(
-                maxRequestSize,
+        return new PostAuctionRequestFactory(
                 ortb2RequestFactory,
                 storedRequestProcessor,
                 profilesProcessor,
@@ -504,6 +502,47 @@ public class ServiceConfiguration {
                 mapper,
                 geoLocationServiceWrapper,
                 bidAdjustmentsEnricher);
+    }
+
+    @Bean
+    GetAuctionRequestFactory getAuctionRequestFactory(
+            Ortb2RequestFactory ortb2RequestFactory,
+            StoredRequestProcessor storedRequestProcessor,
+            ProfilesProcessor profilesProcessor,
+            BidRequestOrtbVersionConversionManager bidRequestOrtbVersionConversionManager,
+            AuctionGppService auctionGppService,
+            CookieDeprecationService cookieDeprecationService,
+            ImplicitParametersExtractor implicitParametersExtractor,
+            OrtbTypesResolver ortbTypesResolver,
+            IpAddressHelper ipAddressHelper,
+            Ortb2ImplicitParametersResolver ortb2ImplicitParametersResolver,
+            FpdResolver fpdResolver,
+            AuctionPrivacyContextFactory auctionPrivacyContextFactory,
+            DebugResolver debugResolver,
+            JacksonMapper mapper,
+            GeoLocationServiceWrapper geoLocationServiceWrapper,
+            BidAdjustmentsEnricher bidAdjustmentsEnricher,
+            TcfDefinerService tcfDefinerService) {
+
+        return new GetAuctionRequestFactory(
+                ortb2RequestFactory,
+                storedRequestProcessor,
+                profilesProcessor,
+                bidRequestOrtbVersionConversionManager,
+                auctionGppService,
+                cookieDeprecationService,
+                implicitParametersExtractor,
+                ortbTypesResolver,
+                ipAddressHelper,
+                ortb2ImplicitParametersResolver,
+                fpdResolver,
+                new InterstitialProcessor(),
+                auctionPrivacyContextFactory,
+                debugResolver,
+                mapper,
+                geoLocationServiceWrapper,
+                bidAdjustmentsEnricher,
+                tcfDefinerService);
     }
 
     @Bean
@@ -558,7 +597,6 @@ public class ServiceConfiguration {
 
     @Bean
     VideoRequestFactory videoRequestFactory(
-            @Value("${auction.max-request-size}") int maxRequestSize,
             @Value("${video.stored-request-required}") boolean enforceStoredRequest,
             @Value("${auction.video.escape-log-cache-regex:#{null}}") String escapeLogCacheRegex,
             Ortb2RequestFactory ortb2RequestFactory,
@@ -571,7 +609,6 @@ public class ServiceConfiguration {
             GeoLocationServiceWrapper geoLocationServiceWrapper) {
 
         return new VideoRequestFactory(
-                maxRequestSize,
                 enforceStoredRequest,
                 escapeLogCacheRegex,
                 ortb2RequestFactory,
@@ -685,7 +722,7 @@ public class ServiceConfiguration {
         final HttpClientOptions options = new HttpClientOptions()
                 .setIdleTimeoutUnit(TimeUnit.MILLISECONDS)
                 .setIdleTimeout(httpClientProperties.getIdleTimeoutMs())
-                .setDecompressionSupported(httpClientProperties.getUseCompression())
+                .setDecompressionSupported(httpClientProperties.getUseDecompression())
                 .setConnectTimeout(httpClientProperties.getConnectTimeoutMs())
                 // Vert.x's HttpClientRequest needs this value to be 2 for redirections to be followed once,
                 // 3 for twice, and so on
@@ -777,7 +814,7 @@ public class ServiceConfiguration {
 
         return new CookieSyncService(
                 defaultLimit,
-                ObjectUtils.defaultIfNull(maxLimit, Integer.MAX_VALUE),
+                ObjectUtils.getIfNull(maxLimit, Integer.MAX_VALUE),
                 bidderCatalog,
                 hostVendorTcfDefinerService,
                 ccpaEnforcement,
@@ -898,7 +935,6 @@ public class ServiceConfiguration {
 
     @Bean
     BidResponseCreator bidResponseCreator(
-            @Value("${logging.sampling-rate:0.01}") double logSamplingRate,
             CoreCacheService coreCacheService,
             BidderCatalog bidderCatalog,
             VastModifier vastModifier,
@@ -912,13 +948,11 @@ public class ServiceConfiguration {
             @Value("${auction.enforce-random-bid-id:false}") boolean enforceRandomBidId,
             Clock clock,
             JacksonMapper mapper,
-            Metrics metrics,
             @Value("${cache.banner-ttl-seconds:#{null}}") Integer bannerCacheTtl,
             @Value("${cache.video-ttl-seconds:#{null}}") Integer videoCacheTtl,
             CacheDefaultTtlProperties cacheDefaultTtlProperties) {
 
         return new BidResponseCreator(
-                logSamplingRate,
                 coreCacheService,
                 bidderCatalog,
                 vastModifier,
@@ -933,7 +967,6 @@ public class ServiceConfiguration {
                 enforceRandomBidId,
                 clock,
                 mapper,
-                metrics,
                 CacheTtl.of(bannerCacheTtl, videoCacheTtl),
                 cacheDefaultTtlProperties);
     }

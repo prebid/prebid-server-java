@@ -3,6 +3,7 @@ package org.prebid.server.auction;
 import de.malkusch.whoisServerList.publicSuffixList.PublicSuffixList;
 import io.vertx.core.MultiMap;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.prebid.server.exception.PreBidException;
 import org.prebid.server.model.CaseInsensitiveMultiMap;
 import org.prebid.server.model.HttpRequestContext;
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
@@ -34,7 +36,7 @@ public class ImplicitParametersExtractor {
         final String url = StringUtils.isNotBlank(urlOverride) ? urlOverride
                 : StringUtils.trimToNull(request.getHeaders().get(HttpUtil.REFERER_HEADER));
 
-        return StringUtils.isNotBlank(url) && !StringUtils.startsWith(url, "http")
+        return StringUtils.isNotBlank(url) && !Strings.CS.startsWith(url, "http")
                 ? "http://" + url
                 : url;
     }
@@ -72,12 +74,13 @@ public class ImplicitParametersExtractor {
 
     private List<String> ipFrom(Function<String, String> headerGetter, String host) {
         final List<String> candidates = new ArrayList<>();
-        candidates.add(headerGetter.apply("True-Client-IP"));
-        final String xff = headerGetter.apply("X-Forwarded-For");
+        candidates.add(headerGetter.apply(HttpUtil.TRUE_CLIENT_IP_HEADER.toString()));
+        final String xff = headerGetter.apply(HttpUtil.X_FORWARDED_FOR_HEADER.toString());
         if (xff != null) {
             candidates.addAll(Arrays.asList(xff.split(",")));
         }
-        candidates.add(headerGetter.apply("X-Real-IP"));
+        candidates.add(headerGetter.apply(HttpUtil.X_REAL_IP_HEADER.toString()));
+        candidates.add(headerGetter.apply(HttpUtil.X_DEVICE_IP_HEADER.toString()));
         candidates.add(host);
 
         return candidates.stream()
@@ -90,7 +93,12 @@ public class ImplicitParametersExtractor {
      * Determines User-Agent by checking 'User-Agent' http header.
      */
     public String uaFrom(HttpRequestContext request) {
-        return StringUtils.trimToNull(request.getHeaders().get(HttpUtil.USER_AGENT_HEADER));
+        return Optional.ofNullable(getTrimmedHeader(request, HttpUtil.USER_AGENT_HEADER))
+                .orElseGet(() -> getTrimmedHeader(request, HttpUtil.X_DEVICE_USER_AGENT_HEADER));
+    }
+
+    private static String getTrimmedHeader(HttpRequestContext request, CharSequence header) {
+        return StringUtils.trimToNull(request.getHeaders().get(header));
     }
 
     /**
@@ -98,8 +106,8 @@ public class ImplicitParametersExtractor {
      * scheme is 'https'. Returns 1 if one of these conditions evaluates to true or null otherwise.
      */
     public Integer secureFrom(HttpRequestContext httpRequest) {
-        return StringUtils.equalsIgnoreCase(httpRequest.getHeaders().get("X-Forwarded-Proto"), "https")
-                || StringUtils.equalsIgnoreCase(httpRequest.getScheme(), "https")
+        return Strings.CI.equals(httpRequest.getHeaders().get("X-Forwarded-Proto"), "https")
+                || Strings.CI.equals(httpRequest.getScheme(), "https")
                 ? 1 : null;
     }
 

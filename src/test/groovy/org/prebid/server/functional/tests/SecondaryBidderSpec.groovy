@@ -28,19 +28,24 @@ class SecondaryBidderSpec extends BaseSpec {
             "adapters.${OPENX.value}.enabled" : "true",
             "adapters.${OPENX.value}.endpoint": "$networkServiceContainer.rootUri$OPENX_AUCTION_ENDPOINT".toString()]
     private static final Map<String, String> GENERIC_ALIAS_CONFIG = [
-            "adapters.${GENERIC.value}.aliases.${ALIAS}.enabled" : "true",
-            "adapters.${GENERIC.value}.aliases.${ALIAS}.endpoint": "$networkServiceContainer.rootUri$GENERIC_ALIAS_AUCTION_ENDPOINT".toString()]
-    private static final String WARNING_TIME_OUT_MESSAGE = "secondary bidder timed out, auction proceeded"
-    private static final Long RESPONSE_DELAY_MILLISECONDS = 5000
+            "adapters.${GENERIC.value}.aliases.${ALIAS}.enabled"            : "true",
+            "adapters.${GENERIC.value}.aliases.${ALIAS}.meta-info.vendor-id": "0",
+            "adapters.${GENERIC.value}.aliases.${ALIAS}.endpoint"           : "$networkServiceContainer.rootUri$GENERIC_ALIAS_AUCTION_ENDPOINT".toString()]
+    private static final Integer RESPONSE_DELAY_MILLISECONDS = 5_000
     private static final Bidder openXBidder = new Bidder(networkServiceContainer, OPENX_AUCTION_ENDPOINT)
     private static final Bidder genericAliasBidder = new Bidder(networkServiceContainer, GENERIC_ALIAS_AUCTION_ENDPOINT)
 
-    @Shared
-    PrebidServerService pbsServiceWithOpenXBidder = pbsServiceFactory.getService(OPENX_CONFIG + GENERIC_ALIAS_CONFIG)
+    private static final String WARNING_TIME_OUT_MESSAGE = "secondary bidder timed out, auction proceeded"
+
+    private static final PrebidServerService pbsServiceWithOpenXBidder = pbsServiceFactory.getService(OPENX_CONFIG + GENERIC_ALIAS_CONFIG)
 
     @Override
     def cleanupSpec() {
         pbsServiceFactory.removeContainer(OPENX_CONFIG + GENERIC_ALIAS_CONFIG)
+    }
+
+    def setup() {
+        bidder.setResponse()
     }
 
     def cleanup() {
@@ -124,8 +129,11 @@ class SecondaryBidderSpec extends BaseSpec {
         when: "PBS processes auction request"
         def bidResponse = pbsServiceWithOpenXBidder.sendAuctionRequest(bidRequest)
 
-        then: "PBs should processed bidder call"
+        then: "PBS should process request for primary bidder"
         assert bidder.getBidderRequests(bidRequest.id)
+
+        and: "PBS should process request for secondary bidder"
+        PBSUtils.waitUntil({ !openXBidder.getBidderRequests(bidRequest.id).isEmpty() })
         assert openXBidder.getBidderRequest(bidRequest.id)
 
         and: "PBs response shouldn't contain response body from openX bidder"
@@ -257,7 +265,7 @@ class SecondaryBidderSpec extends BaseSpec {
 
         and: "Set up openx bidder response with delay"
         def openXRandomDelay = bidRequest.tmax - PBSUtils.getRandomNumber(100, 500)
-        openXBidder.setResponseWithDelay(openXRandomDelay)
+        openXBidder.setResponseWithDelay(openXRandomDelay.toInteger())
 
         when: "PBS processes auction request"
         def bidResponse = pbsServiceWithOpenXBidder.sendAuctionRequest(bidRequest)
@@ -335,8 +343,11 @@ class SecondaryBidderSpec extends BaseSpec {
         when: "PBS processes auction request"
         def bidResponse = pbsServiceWithOpenXBidder.sendAuctionRequest(bidRequest)
 
-        then: "PBs should processed bidder call"
+        then: "PBS should process request for primary bidder"
         assert bidder.getBidderRequests(bidRequest.id)
+
+        and: "PBS should process request for secondary bidder"
+        PBSUtils.waitUntil({ !openXBidder.getBidderRequests(bidRequest.id).isEmpty() })
         assert openXBidder.getBidderRequest(bidRequest.id)
 
         and: "PBs response shouldn't contain response body from openX bidder"
@@ -371,9 +382,12 @@ class SecondaryBidderSpec extends BaseSpec {
         when: "PBS processes auction request"
         def bidResponse = pbsServiceWithOpenXBidder.sendAuctionRequest(bidRequest)
 
-        then: "PBS should process bidder request"
-        assert bidder.getBidderRequest(bidRequest.id)
+        then: "PBS should process request for primary and secondary bidder"
+        assert bidder.getBidderRequests(bidRequest.id)
         assert genericAliasBidder.getBidderRequest(bidRequest.id)
+
+        and: "PBS should process request for secondary bidder"
+        PBSUtils.waitUntil({ !openXBidder.getBidderRequests(bidRequest.id).isEmpty() })
         assert openXBidder.getBidderRequest(bidRequest.id)
 
         and: "PBs response should contain openX alias and generic"
@@ -419,8 +433,11 @@ class SecondaryBidderSpec extends BaseSpec {
         when: "PBS processes auction request"
         def bidResponse = pbsServiceWithOpenXBidder.sendAuctionRequest(bidRequest)
 
-        then: "PBs should processed bidder call"
+        then: "PBS should process request for primary bidder"
         assert bidder.getBidderRequests(bidRequest.id)
+
+        and: "PBS should process request for secondary bidder"
+        PBSUtils.waitUntil({ !openXBidder.getBidderRequests(bidRequest.id).isEmpty() })
         assert openXBidder.getBidderRequest(bidRequest.id)
 
         and: "PBs response shouldn't contain response body from openX bidder"
@@ -456,6 +473,7 @@ class SecondaryBidderSpec extends BaseSpec {
             if (bidderNames.contains(ALIAS)) {
                 it.imp[0]?.ext?.prebid?.bidder?.alias = new Generic()
             }
+            it.tmax = 5_000
             enabledReturnAllBidStatus()
         }
     }
