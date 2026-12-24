@@ -453,7 +453,9 @@ public class AnalyticsReporterDelegator {
                 final JsonNode analyticsNode = extRequestPrebid != null ? extRequestPrebid.getAnalytics() : null;
 
                 if (analyticsNode != null && analyticsNode.isObject()) {
-                    final ObjectNode adapterNode = Optional.ofNullable((ObjectNode) analyticsNode.get(adapterName))
+                    final ObjectNode updatedAnalyticsNode = analyticsNode.deepCopy();
+                    final ObjectNode adapterNode = Optional
+                            .ofNullable((ObjectNode) updatedAnalyticsNode.get(adapterName))
                             .orElse(mapper.mapper().createObjectNode());
 
                     moduleConfig.fields().forEachRemaining(entry -> {
@@ -463,9 +465,9 @@ public class AnalyticsReporterDelegator {
                         }
                     });
 
-                    ((ObjectNode) analyticsNode).set(adapterName, adapterNode);
+                    updatedAnalyticsNode.set(adapterName, adapterNode);
                     final ExtRequestPrebid updatedPrebid = extRequestPrebid.toBuilder()
-                            .analytics(analyticsNode)
+                            .analytics(updatedAnalyticsNode)
                             .build();
                     final ExtRequest updatedExtRequest = ExtRequest.of(updatedPrebid);
                     final BidRequest updatedBidRequest = context.getBidRequest().toBuilder()
