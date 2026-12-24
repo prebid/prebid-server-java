@@ -285,7 +285,8 @@ public class BidderRequestPreferredMediaProcessorTest extends VertxTest {
                 false,
                 CompressionType.NONE,
                 Ortb.of(multiFormatSupported),
-                0L);
+                0L,
+                false);
     }
 
     private static BidderRequest givenBidderRequest(UnaryOperator<BidRequest.BidRequestBuilder> bidRequestCustomizer,

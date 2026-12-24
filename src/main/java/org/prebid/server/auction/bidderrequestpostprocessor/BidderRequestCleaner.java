@@ -9,6 +9,9 @@ import org.apache.commons.lang3.Strings;
 import org.prebid.server.auction.aliases.BidderAliases;
 import org.prebid.server.auction.model.AuctionContext;
 import org.prebid.server.auction.model.BidderRequest;
+import org.prebid.server.bidder.BidderCatalog;
+import org.prebid.server.bidder.BidderInfo;
+import org.prebid.server.floors.model.PriceFloorRules;
 import org.prebid.server.model.UpdateResult;
 import org.prebid.server.proto.openrtb.ext.request.ExtRequest;
 import org.prebid.server.proto.openrtb.ext.request.ExtRequestBidAdjustmentFactors;
@@ -22,8 +25,16 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 
 public class BidderRequestCleaner implements BidderRequestPostProcessor {
+
+    private final BidderCatalog bidderCatalog;
+
+    public BidderRequestCleaner(BidderCatalog bidderCatalog) {
+        this.bidderCatalog = Objects.requireNonNull(bidderCatalog);
+    }
 
     @Override
     public Future<BidderRequestPostProcessingResult> process(BidderRequest bidderRequest,
@@ -31,7 +42,9 @@ public class BidderRequestCleaner implements BidderRequestPostProcessor {
                                                              AuctionContext auctionContext) {
 
         final BidRequest bidRequest = bidderRequest.getBidRequest();
-        final UpdateResult<ExtRequest> cleanedExt = cleanExt(bidRequest.getExt(), bidderRequest.getBidder());
+        final String bidder = bidderRequest.getBidder();
+        final UpdateResult<ExtRequest> cleanedExt = cleanExt(
+                bidRequest.getExt(), bidder, areFloorsVisible(aliases.resolveBidder(bidder)));
 
         final BidderRequest cleanedBidderRequest = cleanedExt.isUpdated()
                 ? bidderRequest.with(bidRequest.toBuilder().ext(cleanedExt.getValue()).build())
@@ -40,7 +53,13 @@ public class BidderRequestCleaner implements BidderRequestPostProcessor {
         return Future.succeededFuture(BidderRequestPostProcessingResult.withValue(cleanedBidderRequest));
     }
 
-    private UpdateResult<ExtRequest> cleanExt(ExtRequest ext, String bidder) {
+    private boolean areFloorsVisible(String resolvedBidder) {
+        return Optional.ofNullable(bidderCatalog.bidderInfoByName(resolvedBidder))
+                .map(BidderInfo::isPriceFloorsVisible)
+                .orElse(false);
+    }
+
+    private UpdateResult<ExtRequest> cleanExt(ExtRequest ext, String bidder, boolean floorsVisible) {
         final ExtRequestPrebid extPrebid = ext != null ? ext.getPrebid() : null;
         if (extPrebid == null) {
             return UpdateResult.unaltered(ext);
@@ -50,11 +69,13 @@ public class BidderRequestCleaner implements BidderRequestPostProcessor {
                 cleanBidAdjustmentFactors(extPrebid.getBidadjustmentfactors(), bidder);
         final UpdateResult<ObjectNode> cleanedBidAdjustments =
                 cleanBidAdjustments(extPrebid.getBidadjustments(), bidder);
+        final UpdateResult<PriceFloorRules> cleanedFloors = cleanFloors(extPrebid.getFloors(), floorsVisible);
         final UpdateResult<ExtRequestPrebidAlternateBidderCodes> cleanedAlternateCodes =
                 cleanAlternateCodes(extPrebid.getAlternateBidderCodes(), bidder);
 
         if (!cleanedBidAdjustmentFactors.isUpdated()
                 && !cleanedBidAdjustments.isUpdated()
+                && !cleanedFloors.isUpdated()
                 && !cleanedAlternateCodes.isUpdated()
                 && ObjectUtils.allNull(
                 extPrebid.getReturnallbidstatus(),
@@ -76,6 +97,7 @@ public class BidderRequestCleaner implements BidderRequestPostProcessor {
                 .aliasgvlids(null)
                 .bidadjustmentfactors(cleanedBidAdjustmentFactors.getValue())
                 .bidadjustments(cleanedBidAdjustments.getValue())
+                .floors(cleanedFloors.getValue())
                 .adservertargeting(null)
                 .cache(null)
                 .events(null)
@@ -177,6 +199,12 @@ public class BidderRequestCleaner implements BidderRequestPostProcessor {
 
         return !mediaTypeToBidAdjustments.isEmpty()
                 ? UpdateResult.updated(cleanedBidAdjustments)
+                : UpdateResult.updated(null);
+    }
+
+    private static UpdateResult<PriceFloorRules> cleanFloors(PriceFloorRules floors, boolean floorsVisible) {
+        return floors == null || floorsVisible
+                ? UpdateResult.unaltered(floors)
                 : UpdateResult.updated(null);
     }
 
