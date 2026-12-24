@@ -6,6 +6,8 @@ adapters:
     # Please deploy this config in each of your datacenters with the appropriate regional subdomain
     endpoint: "https://REGION.rubiconproject.com/a/api/exchange"
     endpoint-compression: gzip
+    # The adapter resolves floors itself, because it sends a separate request for each media type
+    price-floors-visible: true
     geoscope:
       - global
     aliases:

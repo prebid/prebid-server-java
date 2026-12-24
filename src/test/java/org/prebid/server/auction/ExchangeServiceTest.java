@@ -331,7 +331,8 @@ public class ExchangeServiceTest extends VertxTest {
                 false,
                 CompressionType.NONE,
                 Ortb.of(false),
-                0L));
+                0L,
+                false));
         given(bidderCatalog.configuredName(anyString())).willAnswer(invocation -> invocation.getArgument(0));
 
         given(privacyEnforcementService.mask(any(), argThat(MapUtils::isNotEmpty), any()))
@@ -4077,7 +4078,8 @@ public class ExchangeServiceTest extends VertxTest {
                 false,
                 CompressionType.NONE,
                 Ortb.of(false),
-                100L));
+                100L,
+                false));
 
         given(timeoutResolver.adjustForBidder(anyLong(), eq(90), eq(200L), eq(100L))).willReturn(400L);
         given(timeoutResolver.adjustForRequest(anyLong(), eq(200L))).willReturn(450L);

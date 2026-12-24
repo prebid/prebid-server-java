@@ -153,7 +153,8 @@ public class BidderRequestCurrencyBlockerTest {
                 false,
                 CompressionType.NONE,
                 Ortb.of(false),
-                0L);
+                0L,
+                false);
     }
 
     private static BidderRequest givenBidderRequest(List<String> currencies) {

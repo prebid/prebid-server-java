@@ -1,5 +1,6 @@
 package org.prebid.server.spring.config.bidder.util;
 
+import org.apache.commons.lang3.BooleanUtils;
 import org.prebid.server.bidder.BidderInfo;
 import org.prebid.server.spring.config.bidder.model.BidderConfigurationProperties;
 import org.prebid.server.spring.config.bidder.model.MetaInfo;
@@ -33,6 +34,7 @@ public class BidderInfoCreator {
                 configurationProperties.getModifyingVastXmlAllowed(),
                 configurationProperties.getEndpointCompression(),
                 configurationProperties.getOrtb(),
-                configurationProperties.getTmaxDeductionMs());
+                configurationProperties.getTmaxDeductionMs(),
+                BooleanUtils.isTrue(configurationProperties.getPriceFloorsVisible()));
     }
 }

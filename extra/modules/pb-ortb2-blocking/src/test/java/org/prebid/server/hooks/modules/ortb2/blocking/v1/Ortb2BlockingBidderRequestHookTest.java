@@ -272,7 +272,8 @@ public class Ortb2BlockingBidderRequestHookTest {
                 false,
                 null,
                 Ortb.of(false),
-                0L);
+                0L,
+                false);
     }
 
     private static BidRequest emptyRequest() {

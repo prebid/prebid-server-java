@@ -26,6 +26,7 @@ import org.prebid.server.functional.model.request.auction.Dooh
 import org.prebid.server.functional.model.request.auction.DoohExt
 import org.prebid.server.functional.model.request.auction.EidPermission
 import org.prebid.server.functional.model.request.auction.ExtPrebidBidderConfig
+import org.prebid.server.functional.model.request.auction.ExtPrebidFloors
 import org.prebid.server.functional.model.request.auction.ExtRequestPrebidData
 import org.prebid.server.functional.model.request.auction.Interstitial
 import org.prebid.server.functional.model.request.auction.MultiBid
@@ -256,6 +257,41 @@ class BidderFieldDisplayBehaviorSpec extends BaseSpec {
         then: "Bidder request shouldn't contain noSale"
         def bidderRequest = bidder.getBidderRequest(bidRequest.id)
         assert !bidderRequest.ext.prebid.noSale
+    }
+
+    def "PBS shouldn't pass ext.prebid.floors to bidder request by default"() {
+        given: "Default bid request with floors"
+        def bidRequest = BidRequest.defaultBidRequest.tap {
+            ext.prebid.floors = ExtPrebidFloors.extPrebidFloors
+        }
+
+        when: "PBS processes auction request"
+        defaultPbsService.sendAuctionRequest(bidRequest)
+
+        then: "Bidder request shouldn't contain floors"
+        def bidderRequest = bidder.getBidderRequest(bidRequest.id)
+        assert !bidderRequest.ext.prebid.floors
+    }
+
+    def "PBS should pass ext.prebid.floors to bidder request when price-floors-visible enabled for bidder"() {
+        given: "PBS config with visible floors"
+        def pbsConfig = ["adapters.generic.price-floors-visible": "true"]
+        def pbsService = pbsServiceFactory.getService(pbsConfig)
+
+        and: "Default bid request with floors"
+        def bidRequest = BidRequest.defaultBidRequest.tap {
+            ext.prebid.floors = ExtPrebidFloors.extPrebidFloors
+        }
+
+        when: "PBS processes auction request"
+        pbsService.sendAuctionRequest(bidRequest)
+
+        then: "Bidder request should contain floors"
+        def bidderRequest = bidder.getBidderRequest(bidRequest.id)
+        assert bidderRequest.ext.prebid.floors
+
+        cleanup: "Stop and remove pbs container"
+        pbsServiceFactory.removeContainer(pbsConfig)
     }
 
     def "PBS should pass ext.prebid.amp to bidder request when amp specified"() {

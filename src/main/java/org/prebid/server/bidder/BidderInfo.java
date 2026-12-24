@@ -44,6 +44,8 @@ public class BidderInfo {
 
     long tmaxDeductionMs;
 
+    boolean priceFloorsVisible;
+
     public static BidderInfo create(boolean enabled,
                                     OrtbVersion ortbVersion,
                                     boolean debugAllowed,
@@ -60,7 +62,8 @@ public class BidderInfo {
                                     boolean modifyingVastXmlAllowed,
                                     CompressionType compressionType,
                                     org.prebid.server.spring.config.bidder.model.Ortb ortb,
-                                    long tmaxDeductionMs) {
+                                    long tmaxDeductionMs,
+                                    boolean priceFloorsVisible) {
 
         return of(
                 enabled,
@@ -80,7 +83,8 @@ public class BidderInfo {
                 modifyingVastXmlAllowed,
                 compressionType,
                 Ortb.of(ortb.getMultiFormatSupported()),
-                tmaxDeductionMs);
+                tmaxDeductionMs,
+                priceFloorsVisible);
     }
 
     private static PlatformInfo platformInfo(List<MediaType> mediaTypes) {

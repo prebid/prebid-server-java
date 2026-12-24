@@ -856,8 +856,8 @@ public class ServiceConfiguration {
     }
 
     @Bean
-    BidderRequestCleaner bidderRequestCleaner() {
-        return new BidderRequestCleaner();
+    BidderRequestCleaner bidderRequestCleaner(BidderCatalog bidderCatalog) {
+        return new BidderRequestCleaner(bidderCatalog);
     }
 
     @Bean

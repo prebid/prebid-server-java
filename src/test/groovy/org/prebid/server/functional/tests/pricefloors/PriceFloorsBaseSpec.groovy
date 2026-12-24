@@ -34,7 +34,8 @@ abstract class PriceFloorsBaseSpec extends BaseSpec {
 
     public static final BigDecimal FLOOR_MIN = 0.5
     public static final BigDecimal FLOOR_MAX = 2
-    public static final Map<String, String> FLOORS_CONFIG = ["price-floors.enabled": "true"]
+    public static final Map<String, String> FLOORS_CONFIG = ["price-floors.enabled"                 : "true",
+                                                              "adapters.generic.price-floors-visible": "true"]
 
     protected static final FloorsProvider floorsProvider = new FloorsProvider(networkServiceContainer)
 
