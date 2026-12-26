@@ -30,6 +30,8 @@ import org.prebid.server.functional.testcontainers.PbsConfig
 import org.prebid.server.functional.util.CurrencyUtil
 import org.prebid.server.functional.util.PBSUtils
 
+import java.math.RoundingMode
+
 import static org.prebid.server.functional.model.Currency.EUR
 import static org.prebid.server.functional.model.Currency.GBP
 import static org.prebid.server.functional.model.Currency.USD
@@ -807,7 +809,7 @@ class PriceFloorsAdjustmentSpec extends PriceFloorsBaseSpec {
         def bidderRequest = bidder.getBidderRequest(bidRequest.id)
         assert bidderRequest.cur == [currency]
         assert bidderRequest.imp.bidFloorCur == [currency]
-        def reversedBidPrice = PBSUtils.divide(impPrice, bidAdjustmentFactorsPrice, FLOOR_VALUE_PRECISION)
+        def reversedBidPrice = PBSUtils.divide(impPrice, bidAdjustmentFactorsPrice, FLOOR_VALUE_PRECISION, RoundingMode.CEILING)
         assert bidderRequest.imp.bidFloor == [getReverseAdjustedPrice(reversedBidPrice, adjustmentRule.value, adjustmentType)]
 
         where:
@@ -1191,7 +1193,7 @@ class PriceFloorsAdjustmentSpec extends PriceFloorsBaseSpec {
                                                       AdjustmentType adjustmentType) {
         switch (adjustmentType) {
             case MULTIPLIER:
-                return PBSUtils.roundDecimal(originalPrice / adjustedValue, FLOOR_VALUE_PRECISION)
+                return PBSUtils.divide(originalPrice, adjustedValue, FLOOR_VALUE_PRECISION, RoundingMode.CEILING)
             case CPM:
                 return PBSUtils.roundDecimal(originalPrice + adjustedValue, FLOOR_VALUE_PRECISION)
             case STATIC:
