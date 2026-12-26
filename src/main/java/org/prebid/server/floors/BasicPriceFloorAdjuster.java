@@ -31,8 +31,9 @@ import java.util.function.BiFunction;
 public class BasicPriceFloorAdjuster implements PriceFloorAdjuster {
 
     private static final int ADJUSTMENT_SCALE = 4;
+    // rounded up, so that a bid equal to the adjusted floor is not below the original floor after bid adjustment
     private static final BiFunction<BigDecimal, BigDecimal, BigDecimal> DIVIDE_FUNCTION =
-            (priceFloor, factor) -> priceFloor.divide(factor, ADJUSTMENT_SCALE, RoundingMode.HALF_EVEN);
+            (priceFloor, factor) -> priceFloor.divide(factor, ADJUSTMENT_SCALE, RoundingMode.CEILING);
 
     private final FloorAdjustmentFactorResolver floorAdjustmentFactorResolver;
     private final FloorAdjustmentsResolver floorAdjustmentsResolver;

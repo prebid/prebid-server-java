@@ -74,7 +74,8 @@ public class FloorAdjustmentsResolver {
             final String adjustmentCurrency = rule.getCurrency();
 
             switch (adjustmentType) {
-                case MULTIPLIER -> resolvedPrice = resolvedPrice.divide(adjustmentValue, 4, RoundingMode.HALF_EVEN);
+                // rounded up, so that a bid equal to the resolved floor is not below the original one after adjustment
+                case MULTIPLIER -> resolvedPrice = resolvedPrice.divide(adjustmentValue, 4, RoundingMode.CEILING);
                 case CPM -> {
                     final BigDecimal convertedAdjustmentValue = currencyService.convertCurrency(
                             adjustmentValue, bidRequest, adjustmentCurrency, resolvedCurrency);

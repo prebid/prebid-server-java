@@ -90,6 +90,26 @@ public class BasicPriceFloorAdjusterTest extends VertxTest {
     }
 
     @Test
+    public void adjustForImpShouldRoundUpFloorDividedByFactor() {
+        // given
+        final BigDecimal floor = new BigDecimal("0.06");
+        final BigDecimal factor = new BigDecimal("0.89");
+        given(floorAdjustmentFactorResolver.resolve(anySet(), any(), any())).willReturn(factor);
+
+        // when
+        final Price adjustedBidPrice = target.adjustForImp(
+                givenImp(imp -> imp.bidfloor(floor)),
+                MAGNITE,
+                givenBidRequest(identity()),
+                null,
+                new ArrayList<>());
+
+        // then
+        assertThat(adjustedBidPrice).isEqualTo(Price.of("USD", new BigDecimal("0.0675")));
+        assertThat(adjustedBidPrice.getValue().multiply(factor)).isGreaterThanOrEqualTo(floor);
+    }
+
+    @Test
     public void adjustForImpShouldNotApplyAdjustmentsWhenAdjustmentDisabledByAccount() {
         // given
         final Account account = Account.builder()

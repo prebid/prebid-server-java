@@ -384,7 +384,7 @@ class PriceFloorsSignalingSpec extends PriceFloorsBaseSpec {
         floorsProvider.setResponse(bidRequest.app.publisher.id, floorsResponse)
 
         when: "PBS cache rules and processes auction request"
-        def expectedFloorValue = PBSUtils.divide(floorsProviderFloorValue, bidAdjustment)
+        def expectedFloorValue = PBSUtils.divide(floorsProviderFloorValue, bidAdjustment, FLOOR_VALUE_PRECISION, RoundingMode.CEILING)
         cacheFloorsProviderRules(bidRequest, expectedFloorValue, pbsService)
 
         then: "Bidder request bidFloor should be update according to bidAdjustment"
@@ -482,7 +482,7 @@ class PriceFloorsSignalingSpec extends PriceFloorsBaseSpec {
 
         then: "Bidder request bidFloor should be update according to bidAdjustment"
         def bidderRequest = bidder.getBidderRequests(bidRequest.id).last()
-        assert bidderRequest.imp[0].bidFloor == PBSUtils.divide(floorValue, bidAdjustment, FLOOR_VALUE_PRECISION)
+        assert bidderRequest.imp[0].bidFloor == PBSUtils.divide(floorValue, bidAdjustment, FLOOR_VALUE_PRECISION, RoundingMode.CEILING)
 
         and: "Bidder request shouldn't include imp.ext.prebid.floors"
         assert !bidderRequest.imp[0].ext.prebid.floors

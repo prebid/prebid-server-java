@@ -101,6 +101,22 @@ public class FloorAdjustmentsResolverTest extends VertxTest {
     }
 
     @Test
+    public void resolveShouldRoundUpFloorDividedByMultiplier() {
+        // given
+        final Price initialPrice = Price.of(USD, new BigDecimal("0.1"));
+        final BidRequest bidRequest = givenBidRequest(USD);
+
+        given(bidAdjustmentsRulesResolver.resolve(bidRequest, banner, BIDDER_NAME))
+                .willReturn(singletonList(givenMultiplier("3")));
+
+        // when
+        final Price actual = target.resolve(initialPrice, bidRequest, banner, BIDDER_NAME);
+
+        // then
+        assertThat(actual).isEqualTo(Price.of(USD, new BigDecimal("0.0334")));
+    }
+
+    @Test
     public void resolveShouldApplyCpmRuleInReverse() {
         // given
         final Price initialPrice = Price.of(USD, BigDecimal.valueOf(50));
