@@ -266,8 +266,12 @@ public class ServiceConfiguration {
     }
 
     @Bean
-    VastModifier vastModifier(BidderCatalog bidderCatalog, EventsService eventsService, Metrics metrics) {
-        return new VastModifier(bidderCatalog, eventsService, metrics);
+    VastModifier vastModifier(BidderCatalog bidderCatalog,
+                              EventsService eventsService,
+                              Metrics metrics,
+                              @Value("${vtrack.strict:false}") boolean strictVtrack) {
+
+        return new VastModifier(bidderCatalog, eventsService, metrics, strictVtrack);
     }
 
     @Bean

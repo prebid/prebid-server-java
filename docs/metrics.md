@@ -112,6 +112,11 @@ Following metrics are collected and submitted if account is configured with `det
 - `account.<account-id>.prebid_cache.creative_size.<creative_type>` - histogram tracking creative sizes for specific type when incoming request was from `<account-id>`
 - `account.<account-id>.prebid_cache.creative_ttl.<creative_type>` - histogram tracking creative TTL for specific type when incoming request was from `<account-id>`
 
+## /vtrack endpoint metrics
+Following metrics are collected only if `vtrack.strict` is enabled:
+- `vtrack.imp_tracker.failed` - number of `POST /vtrack` requests rejected because the impression tracker couldn't be inserted into VAST
+- `account.<account-id>.vtrack.imp_tracker.failed` - number of `POST /vtrack` requests from `<account-id>` rejected because the impression tracker couldn't be inserted into VAST
+
 ## /cookie_sync endpoint metrics
 - `cookie_sync_requests` - number of requests received
 - `cookie_sync.<bidder-name>.tcf.blocked` - number of times cookie sync was prevented by TCF per bidder

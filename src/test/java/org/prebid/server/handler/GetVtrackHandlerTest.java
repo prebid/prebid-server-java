@@ -56,7 +56,7 @@ public class GetVtrackHandlerTest extends VertxTest {
 
         given(httpResponse.setStatusCode(anyInt())).willReturn(httpResponse);
 
-        target = new GetVtrackHandler(2000, coreCacheService, timeoutFactory);
+        target = new GetVtrackHandler(2000, false, coreCacheService, timeoutFactory);
     }
 
     @Test
@@ -71,6 +71,7 @@ public class GetVtrackHandlerTest extends VertxTest {
         verifyNoInteractions(coreCacheService);
 
         verify(httpResponse).setStatusCode(400);
+        verify(httpResponse).putHeader(HttpUtil.CONTENT_TYPE_HEADER, HttpHeaderValues.TEXT_PLAIN);
         verify(httpResponse).end("'uuid' is a required query parameter and can't be empty");
     }
 
@@ -85,7 +86,7 @@ public class GetVtrackHandlerTest extends VertxTest {
 
         // then
         verify(httpResponse).setStatusCode(500);
-        verify(httpResponse).putHeader(HttpUtil.CONTENT_TYPE_HEADER, HttpHeaderValues.APPLICATION_JSON);
+        verify(httpResponse).putHeader(HttpUtil.CONTENT_TYPE_HEADER, HttpHeaderValues.TEXT_PLAIN);
         verify(httpResponse).end("Error occurred while sending request to cache: error");
     }
 
@@ -117,7 +118,74 @@ public class GetVtrackHandlerTest extends VertxTest {
         // then
         verify(coreCacheService).getCachedObject(eq("key"), eq("test.com"), any());
         verify(httpResponse).setStatusCode(404);
-        verify(httpResponse).putHeader(HttpUtil.CONTENT_TYPE_HEADER, HttpHeaderValues.APPLICATION_JSON);
+        verify(httpResponse).putHeader(HttpUtil.CONTENT_TYPE_HEADER, HttpHeaderValues.TEXT_PLAIN);
         verify(httpResponse).end("reason");
+    }
+
+    @Test
+    public void shouldRespondWithCachedObjectWhenStrictModeIsEnabledAndContentTypeIsXml() {
+        // given
+        target = new GetVtrackHandler(2000, true, coreCacheService, timeoutFactory);
+        given(coreCacheService.getCachedObject(any(), any(), any())).willReturn(Future.succeededFuture(
+                HttpClientResponse.of(200, caseInsensitiveMultiMap().add("Content-Type", "application/xml"), "body")));
+
+        // when
+        target.handle(routingContext);
+
+        // then
+        verify(httpResponse).setStatusCode(200);
+        verify(httpResponse).putHeader("Content-Type", "application/xml");
+        verify(httpResponse).end("body");
+    }
+
+    @Test
+    public void shouldRespondWithCachedObjectWhenStrictModeIsEnabledAndXmlContentTypeHasCharset() {
+        // given
+        target = new GetVtrackHandler(2000, true, coreCacheService, timeoutFactory);
+        given(coreCacheService.getCachedObject(any(), any(), any())).willReturn(Future.succeededFuture(
+                HttpClientResponse.of(
+                        200,
+                        caseInsensitiveMultiMap().add("Content-Type", "application/xml;charset=UTF-8"),
+                        "body")));
+
+        // when
+        target.handle(routingContext);
+
+        // then
+        verify(httpResponse).setStatusCode(200);
+        verify(httpResponse).putHeader("Content-Type", "application/xml;charset=UTF-8");
+        verify(httpResponse).end("body");
+    }
+
+    @Test
+    public void shouldRespondWithNotFoundWhenStrictModeIsEnabledAndContentTypeIsNotXml() {
+        // given
+        target = new GetVtrackHandler(2000, true, coreCacheService, timeoutFactory);
+        given(coreCacheService.getCachedObject(any(), any(), any())).willReturn(Future.succeededFuture(
+                HttpClientResponse.of(200, caseInsensitiveMultiMap().add("Content-Type", "application/json"), "body")));
+
+        // when
+        target.handle(routingContext);
+
+        // then
+        verify(httpResponse).setStatusCode(404);
+        verify(httpResponse).putHeader(HttpUtil.CONTENT_TYPE_HEADER, HttpHeaderValues.TEXT_PLAIN);
+        verify(httpResponse).end("Resource Not Found: uuid key");
+    }
+
+    @Test
+    public void shouldRespondWithNotFoundWhenStrictModeIsEnabledAndContentTypeIsMissing() {
+        // given
+        target = new GetVtrackHandler(2000, true, coreCacheService, timeoutFactory);
+        given(coreCacheService.getCachedObject(any(), any(), any())).willReturn(Future.succeededFuture(
+                HttpClientResponse.of(200, caseInsensitiveMultiMap(), "body")));
+
+        // when
+        target.handle(routingContext);
+
+        // then
+        verify(httpResponse).setStatusCode(404);
+        verify(httpResponse).putHeader(HttpUtil.CONTENT_TYPE_HEADER, HttpHeaderValues.TEXT_PLAIN);
+        verify(httpResponse).end("Resource Not Found: uuid key");
     }
 }

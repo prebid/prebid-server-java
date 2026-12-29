@@ -18,6 +18,7 @@ import org.prebid.server.cache.proto.request.bid.BidPutObject;
 import org.prebid.server.cache.proto.response.bid.BidCacheResponse;
 import org.prebid.server.events.EventUtil;
 import org.prebid.server.exception.PreBidException;
+import org.prebid.server.exception.VastTrackerInsertionException;
 import org.prebid.server.execution.timeout.Timeout;
 import org.prebid.server.execution.timeout.TimeoutFactory;
 import org.prebid.server.json.DecodeException;
@@ -226,7 +227,12 @@ public class PostVtrackHandler implements ApplicationResource {
     }
 
     private void handleCacheResult(AsyncResult<BidCacheResponse> async, RoutingContext routingContext) {
-        if (async.failed()) {
+        if (async.failed() && async.cause() instanceof VastTrackerInsertionException) {
+            respondWith(
+                    routingContext,
+                    HttpResponseStatus.BAD_REQUEST,
+                    "Failed to insert impression tracker: %s".formatted(async.cause().getMessage()));
+        } else if (async.failed()) {
             respondWithServerError(routingContext, "Error occurred while sending request to cache", async.cause());
         } else {
             try {

@@ -135,6 +135,9 @@ Removes and downloads file again if depending service cant process probably corr
 - `vtrack.allow-unknown-bidder` - flag that allows servicing requests with bidders who were not configured in Prebid Server.
 - `vtrack.modify-vast-for-unknown-bidder` - flag that allows modifying the VAST value and adding the impression tag to it, for bidders who were not configured in Prebid Server.
 - `vtrack.default-timeout-ms` - a default timeout in ms for the vtrack request
+- `vtrack.strict` - flag that enables strict mode for the `/vtrack` endpoints, `false` by default. When enabled:
+  - `GET /vtrack` responds with `404` if the cached object is not XML (based on the `Content-Type` returned by Prebid Cache).
+  - `POST /vtrack` responds with `400` and caches nothing if the impression tracker can't be inserted into any of the VASTs. Has no effect when events are disabled for the account or VAST modification is not allowed for the bidder, since insertion is not attempted.
 
 ## Adapters
 - `adapters.*` - the section for bidder specific configuration options.

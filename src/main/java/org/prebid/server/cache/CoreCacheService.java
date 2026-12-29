@@ -29,6 +29,7 @@ import org.prebid.server.cache.utils.CacheServiceUtil;
 import org.prebid.server.events.EventsContext;
 import org.prebid.server.events.EventsService;
 import org.prebid.server.exception.PreBidException;
+import org.prebid.server.exception.VastTrackerInsertionException;
 import org.prebid.server.execution.timeout.Timeout;
 import org.prebid.server.identity.UUIDIdGenerator;
 import org.prebid.server.json.DecodeException;
@@ -218,8 +219,13 @@ public class CoreCacheService {
                                                     String integration,
                                                     Timeout timeout) {
 
-        final List<CachedCreative> cachedCreatives = updatePutObjects(
-                bidPutObjects, isEventsEnabled, biddersAllowingVastUpdate, accountId, accountTtl, integration);
+        final List<CachedCreative> cachedCreatives;
+        try {
+            cachedCreatives = updatePutObjects(
+                    bidPutObjects, isEventsEnabled, biddersAllowingVastUpdate, accountId, accountTtl, integration);
+        } catch (VastTrackerInsertionException e) {
+            return Future.failedFuture(e);
+        }
 
         updateCreativeMetrics(
                 cachedCreatives,

@@ -143,6 +143,7 @@ vtrack:
   default-timeout-ms: 2000
   allow-unknown-bidder: true
   modify-vast-for-unknown-bidder: true
+  strict: false
 cookie-sync:
   default-limit: 8
   coop-sync:

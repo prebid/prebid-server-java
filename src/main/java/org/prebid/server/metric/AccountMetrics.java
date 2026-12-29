@@ -24,6 +24,7 @@ class AccountMetrics extends UpdatableMetrics {
     private final HooksMetrics hooksMetrics;
     private final ActivitiesMetrics activitiesMetrics;
     private final ProfileMetrics profileMetrics;
+    private final VtrackImpTrackerMetrics vtrackImpTrackerMetrics;
 
     AccountMetrics(MetricRegistry metricRegistry, CounterType counterType, String account) {
         super(Objects.requireNonNull(metricRegistry), Objects.requireNonNull(counterType),
@@ -38,6 +39,7 @@ class AccountMetrics extends UpdatableMetrics {
         hooksMetrics = new HooksMetrics(metricRegistry, counterType, createPrefix(account));
         activitiesMetrics = new ActivitiesMetrics(metricRegistry, counterType, createPrefix(account));
         profileMetrics = new ProfileMetrics(metricRegistry, counterType, createPrefix(account));
+        vtrackImpTrackerMetrics = new VtrackImpTrackerMetrics(metricRegistry, counterType, createPrefix(account));
     }
 
     private static String createPrefix(String account) {
@@ -78,5 +80,9 @@ class AccountMetrics extends UpdatableMetrics {
 
     ProfileMetrics profiles() {
         return profileMetrics;
+    }
+
+    VtrackImpTrackerMetrics vtrackImpTracker() {
+        return vtrackImpTrackerMetrics;
     }
 }

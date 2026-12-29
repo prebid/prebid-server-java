@@ -9,6 +9,7 @@ import org.prebid.server.cache.proto.request.bid.BidPutObject;
 import org.prebid.server.events.EventsContext;
 import org.prebid.server.events.EventsService;
 import org.prebid.server.exception.PreBidException;
+import org.prebid.server.exception.VastTrackerInsertionException;
 import org.prebid.server.metric.MetricName;
 import org.prebid.server.metric.Metrics;
 
@@ -35,11 +36,17 @@ public class VastModifier {
     private final BidderCatalog bidderCatalog;
     private final EventsService eventsService;
     private final Metrics metrics;
+    private final boolean strictVtrack;
 
-    public VastModifier(BidderCatalog bidderCatalog, EventsService eventsService, Metrics metrics) {
+    public VastModifier(BidderCatalog bidderCatalog,
+                        EventsService eventsService,
+                        Metrics metrics,
+                        boolean strictVtrack) {
+
         this.bidderCatalog = Objects.requireNonNull(bidderCatalog);
         this.eventsService = Objects.requireNonNull(eventsService);
         this.metrics = Objects.requireNonNull(metrics);
+        this.strictVtrack = strictVtrack;
     }
 
     public JsonNode modifyVastXml(Boolean isEventsEnabled,
@@ -61,14 +68,34 @@ public class VastModifier {
                     bidder,
                     accountId,
                     eventsContext);
+            final String vastXml = value.asText();
+            final String modifiedVastXml;
             try {
-                return new TextNode(appendTrackingUrlToVastXml(value.asText(), vastUrlTracking, bidder));
+                modifiedVastXml = appendTrackingUrlToVastXml(vastXml, vastUrlTracking, bidder);
             } catch (PreBidException e) {
                 metrics.updateAdapterRequestErrorMetric(bidder, MetricName.badserverresponse);
+                if (strictVtrack) {
+                    throw trackerInsertionFailure(accountId, e.getMessage());
+                }
+                return value;
             }
+
+            // VAST is left untouched when there is no suitable place for the tracker
+            if (strictVtrack && modifiedVastXml.equals(vastXml)) {
+                throw trackerInsertionFailure(
+                        accountId,
+                        "VastXml does not contain closing InLine or Wrapper tag for %s response".formatted(bidder));
+            }
+
+            return new TextNode(modifiedVastXml);
         }
 
         return value;
+    }
+
+    private VastTrackerInsertionException trackerInsertionFailure(String accountId, String message) {
+        metrics.updateVtrackImpTrackerFailedMetric(accountId);
+        return new VastTrackerInsertionException(message);
     }
 
     public String createBidVastXml(String bidder,

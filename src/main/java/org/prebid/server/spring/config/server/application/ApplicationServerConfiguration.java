@@ -410,10 +410,11 @@ public class ApplicationServerConfiguration {
 
     @Bean
     GetVtrackHandler getVtrackHandler(@Value("${vtrack.default-timeout-ms}") int defaultTimeoutMs,
+                                      @Value("${vtrack.strict:false}") boolean strict,
                                       CoreCacheService coreCacheService,
                                       TimeoutFactory timeoutFactory) {
 
-        return new GetVtrackHandler(defaultTimeoutMs, coreCacheService, timeoutFactory);
+        return new GetVtrackHandler(defaultTimeoutMs, strict, coreCacheService, timeoutFactory);
     }
 
     @Bean

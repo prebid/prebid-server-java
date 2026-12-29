@@ -11,6 +11,7 @@ import org.prebid.server.bidder.BidderCatalog;
 import org.prebid.server.cache.proto.request.bid.BidPutObject;
 import org.prebid.server.events.EventsContext;
 import org.prebid.server.events.EventsService;
+import org.prebid.server.exception.VastTrackerInsertionException;
 import org.prebid.server.metric.MetricName;
 import org.prebid.server.metric.Metrics;
 
@@ -21,10 +22,13 @@ import static java.util.Collections.emptyList;
 import static java.util.Collections.emptySet;
 import static java.util.Collections.singleton;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mock.Strictness.LENIENT;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 public class VastModifierTest {
@@ -54,7 +58,7 @@ public class VastModifierTest {
 
         given(bidderCatalog.isModifyingVastXmlAllowed(any())).willReturn(true);
 
-        target = new VastModifier(bidderCatalog, eventsService, metrics);
+        target = new VastModifier(bidderCatalog, eventsService, metrics, false);
     }
 
     @Test
@@ -115,6 +119,93 @@ public class VastModifierTest {
                         """;
 
         assertThat(result).isEqualTo(new TextNode(modifiedVast));
+    }
+
+    @Test
+    public void modifyVastXmlShouldNotUpdateImpTrackerMetricWhenInsertionFailsAndStrictModeIsDisabled() {
+        // given
+        final TextNode vast = new TextNode("<VAST></VAST>");
+
+        // when
+        final JsonNode result = target.modifyVastXml(
+                true, singleton(BIDDER), givenPutObject(vast), ACCOUNT_ID, INTEGRATION);
+
+        // then
+        assertThat(result).isEqualTo(vast);
+        verify(metrics, never()).updateVtrackImpTrackerFailedMetric(any());
+    }
+
+    @Test
+    public void modifyVastXmlShouldFailWhenNoParentTagsPresentAndStrictModeIsEnabled() {
+        // given
+        target = givenStrictTarget();
+        final BidPutObject putObject = givenPutObject(new TextNode("<VAST></VAST>"));
+
+        // when and then
+        assertThatThrownBy(() -> target.modifyVastXml(
+                true, singleton(BIDDER), putObject, ACCOUNT_ID, INTEGRATION))
+                .isInstanceOf(VastTrackerInsertionException.class)
+                .hasMessage("VastXml does not contain neither InLine nor Wrapper for bidder response");
+        verify(metrics).updateAdapterRequestErrorMetric(BIDDER, MetricName.badserverresponse);
+        verify(metrics).updateVtrackImpTrackerFailedMetric(ACCOUNT_ID);
+    }
+
+    @Test
+    public void modifyVastXmlShouldFailWhenNoCloseTagPresentAndStrictModeIsEnabled() {
+        // given
+        target = givenStrictTarget();
+        final BidPutObject putObject = givenPutObject(new TextNode("<VAST><InLine></VAST>"));
+
+        // when and then
+        assertThatThrownBy(() -> target.modifyVastXml(
+                true, singleton(BIDDER), putObject, ACCOUNT_ID, INTEGRATION))
+                .isInstanceOf(VastTrackerInsertionException.class)
+                .hasMessage("VastXml does not contain closing InLine or Wrapper tag for bidder response");
+        verify(metrics).updateVtrackImpTrackerFailedMetric(ACCOUNT_ID);
+    }
+
+    @Test
+    public void modifyVastXmlShouldModifyVastWhenStrictModeIsEnabled() {
+        // given
+        target = givenStrictTarget();
+
+        // when
+        final JsonNode result = target.modifyVastXml(
+                true, singleton(BIDDER), putObject(), ACCOUNT_ID, INTEGRATION);
+
+        // then
+        assertThat(result.asText()).contains("<Impression><![CDATA[" + VAST_URL_TRACKING + "]]></Impression>");
+        verifyNoInteractions(metrics);
+    }
+
+    @Test
+    public void modifyVastXmlShouldNotFailWhenEventsAreNotAllowedAndStrictModeIsEnabled() {
+        // given
+        target = givenStrictTarget();
+        final TextNode vast = new TextNode("<VAST></VAST>");
+
+        // when
+        final JsonNode result = target.modifyVastXml(
+                false, singleton(BIDDER), givenPutObject(vast), ACCOUNT_ID, INTEGRATION);
+
+        // then
+        assertThat(result).isEqualTo(vast);
+        verifyNoInteractions(eventsService, metrics);
+    }
+
+    @Test
+    public void modifyVastXmlShouldNotFailWhenBidderIsNotAllowedAndStrictModeIsEnabled() {
+        // given
+        target = givenStrictTarget();
+        final TextNode vast = new TextNode("<VAST></VAST>");
+
+        // when
+        final JsonNode result = target.modifyVastXml(
+                true, emptySet(), givenPutObject(vast), ACCOUNT_ID, INTEGRATION);
+
+        // then
+        assertThat(result).isEqualTo(vast);
+        verifyNoInteractions(eventsService, metrics);
     }
 
     @Test
@@ -438,6 +529,10 @@ public class VastModifierTest {
                 .timestamp(1L)
                 .value(adm)
                 .build();
+    }
+
+    private VastModifier givenStrictTarget() {
+        return new VastModifier(bidderCatalog, eventsService, metrics, true);
     }
 
     private static BidPutObject putObject() {

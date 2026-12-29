@@ -33,6 +33,7 @@ import org.prebid.server.cache.proto.response.bid.CacheObject;
 import org.prebid.server.events.EventsContext;
 import org.prebid.server.events.EventsService;
 import org.prebid.server.exception.PreBidException;
+import org.prebid.server.exception.VastTrackerInsertionException;
 import org.prebid.server.execution.timeout.Timeout;
 import org.prebid.server.execution.timeout.TimeoutFactory;
 import org.prebid.server.identity.UUIDIdGenerator;
@@ -801,6 +802,29 @@ public class CoreCacheServiceTest extends VertxTest {
         // then
         verifyNoInteractions(httpClient);
         assertThat(result.result().getResponses()).isEmpty();
+    }
+
+    @Test
+    public void cachePutObjectsShouldFailWithoutCallingCacheWhenAnyTrackerInsertionFails() {
+        // given
+        final BidPutObject bidPutObject = BidPutObject.builder()
+                .type("xml")
+                .bidder("bidder")
+                .value(new TextNode("VAST"))
+                .build();
+        final VastTrackerInsertionException exception = new VastTrackerInsertionException("error");
+        given(vastModifier.modifyVastXml(any(), any(), any(), any(), anyString()))
+                .willReturn(new TextNode("modifiedVast"))
+                .willThrow(exception);
+
+        // when
+        final Future<BidCacheResponse> result = target.cachePutObjects(
+                asList(bidPutObject, bidPutObject), true, singleton("bidder"), "account", 100, "pbjs", timeout);
+
+        // then
+        assertThat(result.failed()).isTrue();
+        assertThat(result.cause()).isSameAs(exception);
+        verifyNoInteractions(httpClient);
     }
 
     @Test

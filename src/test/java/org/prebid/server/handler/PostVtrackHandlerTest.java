@@ -22,6 +22,7 @@ import org.prebid.server.cache.proto.request.bid.BidPutObject;
 import org.prebid.server.cache.proto.response.bid.BidCacheResponse;
 import org.prebid.server.cache.proto.response.bid.CacheObject;
 import org.prebid.server.exception.PreBidException;
+import org.prebid.server.exception.VastTrackerInsertionException;
 import org.prebid.server.execution.timeout.TimeoutFactory;
 import org.prebid.server.settings.ApplicationSettings;
 import org.prebid.server.settings.model.Account;
@@ -258,6 +259,33 @@ public class PostVtrackHandlerTest extends VertxTest {
         // then
         verify(httpResponse).setStatusCode(eq(500));
         verify(httpResponse).end(eq("Error occurred while sending request to cache: error"));
+    }
+
+    @Test
+    public void shouldRespondWithBadRequestWhenTrackerInsertionFails() throws JsonProcessingException {
+        // given
+        given(requestBody.buffer())
+                .willReturn(givenVtrackRequest(builder -> builder
+                        .bidder("bidder")
+                        .bidid("bidId")
+                        .type("xml")
+                        .value(new TextNode("<Vast"))));
+
+        given(applicationSettings.getAccountById(any(), any()))
+                .willReturn(Future.succeededFuture(Account.builder()
+                        .auction(AccountAuctionConfig.builder()
+                                .events(AccountEventsConfig.of(true))
+                                .build())
+                        .build()));
+        given(coreCacheService.cachePutObjects(any(), any(), any(), any(), any(), any(), any()))
+                .willReturn(Future.failedFuture(new VastTrackerInsertionException("error")));
+
+        // when
+        handler.handle(routingContext);
+
+        // then
+        verify(httpResponse).setStatusCode(eq(400));
+        verify(httpResponse).end(eq("Failed to insert impression tracker: error"));
     }
 
     @Test

@@ -1293,6 +1293,16 @@ public class MetricsTest {
     }
 
     @Test
+    public void shouldIncrementVtrackImpTrackerFailedMetrics() {
+        // when
+        metrics.updateVtrackImpTrackerFailedMetric("accountId");
+
+        // then
+        assertThat(metricRegistry.counter("vtrack.imp_tracker.failed").getCount()).isOne();
+        assertThat(metricRegistry.counter("account.accountId.vtrack.imp_tracker.failed").getCount()).isOne();
+    }
+
+    @Test
     public void shouldIncrementModuleStorageReadPrebidCacheRequestTimer() {
         // when
         metrics.updateModuleStorageCacheReadRequestTime("module_code", 1424L, MetricName.ok);

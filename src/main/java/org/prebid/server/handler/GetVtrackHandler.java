@@ -2,7 +2,6 @@ package org.prebid.server.handler;
 
 import io.netty.handler.codec.http.HttpHeaderValues;
 import io.netty.handler.codec.http.HttpResponseStatus;
-import io.vertx.core.AsyncResult;
 import io.vertx.core.MultiMap;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.ext.web.RoutingContext;
@@ -30,11 +29,17 @@ public class GetVtrackHandler implements ApplicationResource {
     private static final String CH_PARAMETER = "ch";
 
     private final long defaultTimeout;
+    private final boolean strict;
     private final CoreCacheService coreCacheService;
     private final TimeoutFactory timeoutFactory;
 
-    public GetVtrackHandler(long defaultTimeout, CoreCacheService coreCacheService, TimeoutFactory timeoutFactory) {
+    public GetVtrackHandler(long defaultTimeout,
+                            boolean strict,
+                            CoreCacheService coreCacheService,
+                            TimeoutFactory timeoutFactory) {
+
         this.defaultTimeout = defaultTimeout;
+        this.strict = strict;
         this.coreCacheService = Objects.requireNonNull(coreCacheService);
         this.timeoutFactory = Objects.requireNonNull(timeoutFactory);
     }
@@ -49,7 +54,7 @@ public class GetVtrackHandler implements ApplicationResource {
         final String uuid = routingContext.request().getParam(UUID_PARAMETER);
         final String ch = routingContext.request().getParam(CH_PARAMETER);
         if (StringUtils.isBlank(uuid)) {
-            respondWith(
+            respondWithError(
                     routingContext,
                     HttpResponseStatus.BAD_REQUEST,
                     "'%s' is a required query parameter and can't be empty".formatted(UUID_PARAMETER));
@@ -59,12 +64,13 @@ public class GetVtrackHandler implements ApplicationResource {
         final Timeout timeout = timeoutFactory.create(defaultTimeout);
 
         coreCacheService.getCachedObject(uuid, ch, timeout)
-                .onComplete(asyncCache -> handleCacheResult(asyncCache, routingContext));
+                .onSuccess(response -> handleCacheResponse(response, uuid, routingContext))
+                .onFailure(exception -> respondWithServerError(routingContext, exception));
     }
 
     private static void respondWithServerError(RoutingContext routingContext, Throwable exception) {
         logger.error("Error occurred while sending request to cache", exception);
-        respondWith(routingContext, HttpResponseStatus.INTERNAL_SERVER_ERROR,
+        respondWithError(routingContext, HttpResponseStatus.INTERNAL_SERVER_ERROR,
                 "%s: %s".formatted("Error occurred while sending request to cache", exception.getMessage()));
     }
 
@@ -82,27 +88,35 @@ public class GetVtrackHandler implements ApplicationResource {
                 });
     }
 
-    private static void respondWith(RoutingContext routingContext, HttpResponseStatus status, String body) {
+    private static void respondWithError(RoutingContext routingContext, HttpResponseStatus status, String body) {
         HttpUtil.executeSafely(
                 routingContext,
                 Endpoint.vtrack,
                 response -> response
-                        .putHeader(HttpUtil.CONTENT_TYPE_HEADER, HttpHeaderValues.APPLICATION_JSON)
+                        .putHeader(HttpUtil.CONTENT_TYPE_HEADER, HttpHeaderValues.TEXT_PLAIN)
                         .setStatusCode(status.code())
                         .end(body));
     }
 
-    private void handleCacheResult(AsyncResult<HttpClientResponse> async, RoutingContext routingContext) {
-        if (async.failed()) {
-            respondWithServerError(routingContext, async.cause());
-        } else {
-            final HttpClientResponse response = async.result();
-            final HttpResponseStatus status = HttpResponseStatus.valueOf(response.getStatusCode());
-            if (status == HttpResponseStatus.OK) {
-                respondWith(routingContext, status, response.getHeaders(), response.getBody());
-            } else {
-                respondWith(routingContext, status, response.getBody());
-            }
+    private void handleCacheResponse(HttpClientResponse response, String uuid, RoutingContext routingContext) {
+        final HttpResponseStatus status = HttpResponseStatus.valueOf(response.getStatusCode());
+        if (status != HttpResponseStatus.OK) {
+            respondWithError(routingContext, status, response.getBody());
+            return;
         }
+
+        if (strict && !isXml(response)) {
+            respondWithError(
+                    routingContext, HttpResponseStatus.NOT_FOUND, "Resource Not Found: uuid %s".formatted(uuid));
+            return;
+        }
+
+        respondWith(routingContext, status, response.getHeaders(), response.getBody());
+    }
+
+    private static boolean isXml(HttpClientResponse response) {
+        final String contentType = response.getHeaders().get(HttpUtil.CONTENT_TYPE_HEADER);
+        final String mediaType = StringUtils.trim(StringUtils.substringBefore(contentType, ";"));
+        return HttpHeaderValues.APPLICATION_XML.contentEqualsIgnoreCase(mediaType);
     }
 }

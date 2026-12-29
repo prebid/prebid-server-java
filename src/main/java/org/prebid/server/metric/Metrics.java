@@ -60,6 +60,7 @@ public class Metrics extends UpdatableMetrics {
     private final Map<MetricName, SettingsCacheMetrics> settingsCacheMetrics;
     private final HooksMetrics hooksMetrics;
     private final ProfileMetrics profileMetrics;
+    private final VtrackImpTrackerMetrics vtrackImpTrackerMetrics;
 
     public Metrics(MetricRegistry metricRegistry,
                    CounterType counterType,
@@ -99,6 +100,7 @@ public class Metrics extends UpdatableMetrics {
         settingsCacheMetrics = new HashMap<>();
         hooksMetrics = new HooksMetrics(metricRegistry, counterType);
         profileMetrics = new ProfileMetrics(metricRegistry, counterType);
+        vtrackImpTrackerMetrics = new VtrackImpTrackerMetrics(metricRegistry, counterType);
     }
 
     RequestsMetrics requests() {
@@ -167,6 +169,10 @@ public class Metrics extends UpdatableMetrics {
 
     HooksMetrics hooks() {
         return hooksMetrics;
+    }
+
+    VtrackImpTrackerMetrics vtrackImpTracker() {
+        return vtrackImpTrackerMetrics;
     }
 
     public void updateDebugRequestMetrics(boolean debugEnabled) {
@@ -645,6 +651,11 @@ public class Metrics extends UpdatableMetrics {
     public void updateVtrackCacheCreativeTtl(String accountId, Integer creativeTtl, MetricName creativeType) {
         cache().vtrack().creativeTtl().updateHistogram(creativeType, creativeTtl);
         forAccount(accountId).cache().vtrack().creativeTtl().updateHistogram(creativeType, creativeTtl);
+    }
+
+    public void updateVtrackImpTrackerFailedMetric(String accountId) {
+        vtrackImpTracker().incCounter(MetricName.failed);
+        forAccount(accountId).vtrackImpTracker().incCounter(MetricName.failed);
     }
 
     public void updateModuleStorageCacheReadRequestTime(String moduleCode, long timeElapsed, MetricName metricName) {
