@@ -5,18 +5,23 @@ import org.prebid.server.functional.model.config.AccountConfig
 import org.prebid.server.functional.model.db.Account
 import org.prebid.server.functional.model.request.auction.BidRequest
 import org.prebid.server.functional.model.request.auction.Imp
+import org.prebid.server.functional.model.request.auction.Ix
 import org.prebid.server.functional.model.request.auction.PrebidCache
 import org.prebid.server.functional.model.request.auction.PrebidCacheSettings
 import org.prebid.server.functional.model.response.auction.BidResponse
 import org.prebid.server.functional.util.PBSUtils
+import spock.lang.IgnoreRest
 
+import static org.prebid.server.functional.model.bidder.BidderName.IX
 import static org.prebid.server.functional.model.response.auction.MediaType.BANNER
 import static org.prebid.server.functional.model.response.auction.MediaType.VIDEO
 import static org.prebid.server.functional.model.response.auction.MediaType.NATIVE
 import static org.prebid.server.functional.model.response.auction.MediaType.AUDIO
+import static org.prebid.server.functional.testcontainers.Dependencies.getNetworkServiceContainer
 
 class BidExpResponseSpec extends BaseSpec {
 
+    private static final def PATTERN_NAME = PBSUtils.randomString
     private static final def BANNER_TTL_HOST_CACHE = PBSUtils.randomNumber
     private static final def VIDEO_TTL_HOST_CACHE = PBSUtils.randomNumber
     private static final def BANNER_TTL_DEFAULT_CACHE = PBSUtils.randomNumber
@@ -455,6 +460,48 @@ class BidExpResponseSpec extends BaseSpec {
 
         then: "Bid response should contain exp data"
         assert response.seatbid.first.bid.first.exp == vastXmTtlSeconds
+    }
+
+    def "PBS should add VAST impression tracker for alias name from request"() {
+        given: "PBS with adapter configuration"
+        def pbsConfig = ["adapter-defaults.modifying-vast-xml-allowed": "true",
+                         "adapters.ix.enabled": "true",
+                         "adapters.ix.endpoint": "$networkServiceContainer.rootUri/auction".toString()]
+        def pbsService = pbsServiceFactory.getService(pbsConfig)
+
+        and: "Default BidRequest with cache"
+        def accountId = PBSUtils.randomNumber
+        def bidRequest = BidRequest.defaultBidRequest.tap {
+            it.accountId = accountId
+            it.ext.prebid.aliases = ["ix-alias": IX]
+            it.imp[0] = Imp.getDefaultImpression(VIDEO)
+            it.imp[0].ext.prebid.bidder.generic = null
+            it.imp[0].ext.prebid.bidder.ix = Ix.default
+        }
+
+        and: "Default basic bid with banner creative"
+        def bidResponse = BidResponse.getDefaultBidResponse(bidRequest).tap {
+            seatbid[0].bid[0].adm = admValue as String
+        }
+
+        and: "Set bidder response"
+        bidder.setResponse(bidRequest.id, bidResponse)
+
+        and: "Account in the DB"
+        def account = new Account(uuid: accountId, eventsEnabled: true)
+        accountDao.save(account)
+
+        when: "PBS processes auction request"
+        def response = pbsService.sendAuctionRequest(bidRequest)
+
+        then: "Bid response should contain adm obj"
+        assert response.seatbid[0].bid[0].adm == bidResponse.seatbid[0].bid[0].adm
+
+        cleanup: "Stop and remove pbs container"
+        pbsServiceFactory.removeContainer(pbsConfig)
+
+        where:
+        admValue << [PATTERN_NAME, "${PBSUtils.randomString}-${PATTERN_NAME}", "${PATTERN_NAME}-${PBSUtils.randomString}"]
     }
 
     def "PBS auction should resolve bid.exp when ext.prebid.cache.bids.ttlseconds is specified and no higher-priority fields are present"() {
