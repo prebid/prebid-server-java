@@ -157,7 +157,8 @@ class BidValidationSpec extends BaseSpec {
 
         then: "Request should fail with error"
         def exception = thrown(PrebidServerException)
-        assert exception.responseBody.contains("request.site should include at least one of request.site.id or request.site.page")
+        assert exception.responseBody.contains("request.site should include at least one of request.site.id, " +
+                "request.site.page or request.site.domain")
     }
 
     def "PBS should treat bids with 0 price as valid when deal id is present"() {

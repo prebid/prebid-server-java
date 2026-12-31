@@ -229,7 +229,8 @@ public class RequestValidatorTest extends VertxTest {
 
         // then
         assertThat(result.getErrors()).hasSize(1)
-                .containsOnly("request.site should include at least one of request.site.id or request.site.page");
+                .containsOnly("request.site should include at least one of request.site.id, request.site.page "
+                        + "or request.site.domain");
     }
 
     @Test
@@ -242,7 +243,8 @@ public class RequestValidatorTest extends VertxTest {
 
         // then
         assertThat(result.getErrors()).hasSize(1)
-                .containsOnly("request.site should include at least one of request.site.id or request.site.page");
+                .containsOnly("request.site should include at least one of request.site.id, request.site.page "
+                        + "or request.site.domain");
     }
 
     @Test
@@ -270,6 +272,19 @@ public class RequestValidatorTest extends VertxTest {
     }
 
     @Test
+    public void validateShouldReturnEmptyValidationMessagesWhenOnlySiteDomainIsPresent() {
+        // given
+        final BidRequest bidRequest = validBidRequestBuilder()
+                .site(Site.builder().id(null).page(null).domain("example.com").build()).build();
+
+        // when
+        final ValidationResult result = target.validate(Account.empty(ACCOUNT_ID), bidRequest, null, null);
+
+        // then
+        assertThat(result.hasErrors()).isFalse();
+    }
+
+    @Test
     public void validateShouldReturnValidationMessageWhenSiteIdAndPageBothEmpty() {
         // given
         final BidRequest bidRequest = validBidRequestBuilder().site(Site.builder().id("").page("").build()).build();
@@ -279,7 +294,8 @@ public class RequestValidatorTest extends VertxTest {
 
         // then
         assertThat(result.getErrors()).hasSize(1)
-                .containsOnly("request.site should include at least one of request.site.id or request.site.page");
+                .containsOnly("request.site should include at least one of request.site.id, request.site.page "
+                        + "or request.site.domain");
     }
 
     @Test

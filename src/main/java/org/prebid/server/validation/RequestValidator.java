@@ -596,9 +596,11 @@ public class RequestValidator {
 
     private void validateSite(Site site) throws ValidationException {
         if (site != null) {
-            if (StringUtils.isBlank(site.getId()) && StringUtils.isBlank(site.getPage())) {
+            if (StringUtils.isBlank(site.getId()) && StringUtils.isBlank(site.getPage())
+                    && StringUtils.isBlank(site.getDomain())) {
                 throw new ValidationException(
-                        "request.site should include at least one of request.site.id or request.site.page");
+                        "request.site should include at least one of request.site.id, request.site.page "
+                                + "or request.site.domain");
             }
 
             final ExtSite siteExt = site.getExt();
