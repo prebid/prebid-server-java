@@ -23,6 +23,12 @@ adapters:
           iframe:
             url: https://sync.adipolo.live/static/adisync.html?gdpr={gdpr}&gdpr_consent={gdpr_consent}&us_privacy={us_privacy}&gpp={gpp}&gpp_sid={gpp_sid}&cb={redirect_url}
             uid-macro: '$UID'
+      slikk:
+        enabled: false
+        endpoint: http://rtb.slikk.live?pid={SourceId}&host={Host}&pbs=1
+        meta-info:
+          maintainer-email: eran@wecallmedia.com
+          vendor-id: 0
     meta-info:
       maintainer-email: team@xe.works
       app-media-types:
