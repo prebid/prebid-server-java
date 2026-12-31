@@ -1036,7 +1036,7 @@ class OrtbConverterSpec extends BaseSpec {
         then: "BidderRequest should contain the regs.gpp and regs.gppSid as on request"
         verifyAll(bidder.getBidderRequest(bidRequest.id)) {
             regs.gpp == bidRequest.regs.gpp
-            regs.gppSid.eachWithIndex { value, i -> bidRequest.regs.gppSid[i] == value }
+            regs.gppSid == bidRequest.regs.gppSid
         }
     }
 
@@ -1053,7 +1053,7 @@ class OrtbConverterSpec extends BaseSpec {
         then: "BidderRequest should contain the regs.gpp and regs.gppSid as on request"
         verifyAll(bidder.getBidderRequest(bidRequest.id)) {
             regs.gpp == bidRequest.regs.gpp
-            regs.gppSid.eachWithIndex { value, i -> bidRequest.regs.gppSid[i] == value }
+            regs.gppSid == bidRequest.regs.gppSid
         }
     }
 
